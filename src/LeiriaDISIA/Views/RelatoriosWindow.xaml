@@ -327,6 +327,17 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Relatório mensal de Pedidos (mês à escolha): contagens do mês e os tempos médios
+                         de conclusão dos cartões do módulo Pedidos — ver RelatorioService.GerarRelatorioPedidosMes. -->
+                    <Border Style="{StaticResource CardStyle}" Width="300" Margin="0,0,16,16">
+                        <StackPanel>
+                            <TextBlock Text="Relatório Mensal de Pedidos" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushPrimary}" Margin="0,0,0,4" />
+                            <TextBlock Text="Pedidos de um mês à escolha, com tempos médios de conclusão, concluídos e pedidos ainda em aberto."
+                                       TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10" Height="46" />
+                            <Button Content="📅 Mês Escolhido..." Style="{StaticResource PrimaryButton}" Click="GerarPedidosMesEscolhido_Click" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Border>
+
                 </WrapPanel>
                 </ScrollViewer>
             </TabItem>

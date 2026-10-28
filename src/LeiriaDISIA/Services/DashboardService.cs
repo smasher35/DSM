@@ -203,6 +203,19 @@ public class DashboardService
         // contar para nenhum dos totais/estatísticas de intervenções do dashboard.
         var intervencoesValidas = _db.Intervencoes.Where(i => i.Estado != EstadoIntervencao.Cancelada);
 
+        // Enquanto só existirem intervenções válidas do ano do dashboard (o histórico começa este
+        // ano), "Ano Corrente" e "Total Histórico" são o mesmo universo — mostra-se o mesmo valor nos
+        // dois cartões, tal como no Relatório de Atividades mensal (ver RelatorioMensalPdfService).
+        // Evita a discrepância causada por registos com data inválida (ex.: importados do Excel como
+        // 18/01/1900 quando a célula só tinha o dia), que contavam para o histórico mas não para o
+        // ano. Quando passarem a existir intervenções de outros anos (>= 2000), volta a contar-se só
+        // o ano selecionado.
+        var totalIntervencoesHistorico = intervencoesValidas.Count();
+        var existemOutrosAnos = intervencoesValidas.Any(i => i.Data.Year >= 2000 && i.Data.Year != ano);
+        var totalIntervencoesAno = existemOutrosAnos
+            ? intervencoesValidas.Count(i => i.Data.Year == ano)
+            : totalIntervencoesHistorico;
+
         // Usado para resolver Nome/Abreviatura a partir do AgrupamentoId nos gráficos por agrupamento.
         var agrupamentosPorId = _db.Agrupamentos.ToList().ToDictionary(a => a.Id);
 
@@ -218,7 +231,8 @@ public class DashboardService
                 p.Estado == EstadoPedido.Pendente ||
                 p.Estado == EstadoPedido.EmEspera ||
                 p.Estado == EstadoPedido.EmAndamento),
-            TotalIntervencoesGlobal = intervencoesValidas.Count(),            // "Ano"/"Mes" nas queries abaixo usam sempre Data.Year/Data.Month, nunca os campos
+            TotalIntervencoesGlobal = totalIntervencoesHistorico,
+            // "Ano"/"Mes" nas queries abaixo usam sempre Data.Year/Data.Month, nunca os campos
             // desnormalizados Intervencao.Ano/Intervencao.Mes diretamente — mesmo depois de
             // corrigidos numa migração (ver SchemaUpgrade.RecalcularAnoMesAPartirDaData), continuar
             // a usá-los aqui deixava o resultado dependente de esses campos terem sido sempre bem
@@ -226,7 +240,7 @@ public class DashboardService
             // caminhos futuros que se esqueçam de o fazer. Usar Data.Year/Data.Month elimina esse
             // risco de vez: o EF Core traduz para SQL a apontar sempre para a mesma coluna Data que
             // já é a fonte de verdade, nunca podendo divergir dela.
-            TotalIntervencoesAnoCorrente = intervencoesValidas.Count(i => i.Data.Year == ano),
+            TotalIntervencoesAnoCorrente = totalIntervencoesAno,
             TotalIntervencoesMesCorrente = intervencoesValidas.Count(i => i.Data.Year == hoje.Year && i.Data.Month == hoje.Month),
             TotalComputadores = totalComputadores,
             TotalComputadoresRecolhidos = computadoresRecolhidosPendentes,

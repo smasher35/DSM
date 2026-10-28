@@ -247,8 +247,19 @@ public partial class RelatorioService
         // Resumo automático "estilo dashboard" (substitui a antiga captura de ecrã do Excel),
         // usando os dados reais da aplicação em vez de uma imagem estática.
         var anoCorrente = ano;
-        var totalIntervencoesAno = _db.Intervencoes.Count(i => i.Ano == anoCorrente && i.Estado != EstadoIntervencao.Cancelada);
         var totalIntervencoesHistorico = _db.Intervencoes.Count(i => i.Estado != EstadoIntervencao.Cancelada);
+
+        // Enquanto a aplicação só tiver intervenções válidas do ano do relatório (o histórico começa
+        // este ano), "Ano Corrente" e "Histórico Total" são, por definição, o mesmo universo — mostra-se
+        // o mesmo valor nos dois cartões. Evita a discrepância causada por registos com data inválida
+        // (ex.: importados do Excel como 18/01/1900 quando a célula só tinha o dia), que contavam
+        // para o histórico mas não para o ano. Quando passarem a existir intervenções de outros anos
+        // (ano >= 2000), volta a contar-se só o ano do relatório.
+        var existemOutrosAnos = _db.Intervencoes.Any(i =>
+            i.Ano >= 2000 && i.Ano != anoCorrente && i.Estado != EstadoIntervencao.Cancelada);
+        var totalIntervencoesAno = existemOutrosAnos
+            ? _db.Intervencoes.Count(i => i.Ano == anoCorrente && i.Estado != EstadoIntervencao.Cancelada)
+            : totalIntervencoesHistorico;
         var pendentesDisia = _db.EquipamentosRecolhidos.Count(r => r.DataEntrega == null);
         var porMesAno = Enumerable.Range(1, 12).Select(m => new
         {

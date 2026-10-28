@@ -103,10 +103,11 @@ public partial class RelatorioService
                 });
             }
 
-            row.ConstantItem(6);
-            Card(row, totalIntervencoesAno.ToString(), "Intervenções no Ano Corrente", Colors.Blue.Darken2);
+            // Histórico primeiro, ano corrente a seguir (a pedido).
             row.ConstantItem(6);
             Card(row, totalIntervencoesHistorico.ToString(), "Intervenções (Histórico Total)", Colors.Teal.Darken2);
+            row.ConstantItem(6);
+            Card(row, totalIntervencoesAno.ToString(), "Intervenções no Ano Corrente", Colors.Blue.Darken2);
             row.ConstantItem(6);
             Card(row, pendentesDisia.ToString(), "Equipamento Pendente (Reparação/Entrega)", Colors.Orange.Darken2);
             row.ConstantItem(6);

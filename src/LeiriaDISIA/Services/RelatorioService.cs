@@ -1779,15 +1779,33 @@ public partial class RelatorioService
         if (idsFiltrados != null) query = query.Where(p => idsFiltrados.Contains(p.Id));
         var pedidos = query.OrderByDescending(p => p.DataPedido).ToList();
 
-        var pendentes = pedidos.Count(p => p.EstaEmAberto);
         var branco = Colors.White;
         var corFundoAlternado = Colors.Grey.Lighten5;
 
+        // Cartões de resumo do MÊS corrente — calculados sempre sobre TODOS os pedidos da base de
+        // dados e não sobre a lista filtrada: a grelha do módulo mostra, por omissão, só os pedidos
+        // em aberto (ver Views/PedidosWindow.AplicarFiltro), o que fazia o "Total" coincidir com os
+        // "Em Aberto" e os concluídos aparecerem sempre a 0. A tabela abaixo continua a refletir o
+        // filtro ativo.
+        //  - Pedidos do Mês: todos os pedidos com data de pedido no mês, em qualquer estado;
+        //  - Concluídos no Mês: pedidos com estado Concluído e data de conclusão no mês (venham de
+        //    quando vierem);
+        //  - Em Aberto: pedidos atualmente por resolver (Pendente, Em Andamento, Em Espera).
+        var hoje = DateTime.Today;
+        var nomeMes = hoje.ToString("MMMM", new System.Globalization.CultureInfo("pt-PT"));
+        nomeMes = char.ToUpper(nomeMes[0]) + nomeMes[1..];
+
+        var todosPedidos = _db.PedidosIntervencao.AsNoTracking().ToList();
+        var pedidosDoMes = todosPedidos.Count(p => p.DataPedido.Year == hoje.Year && p.DataPedido.Month == hoje.Month);
+        var concluidosNoMes = todosPedidos.Count(p => p.Estado == EstadoPedido.Concluido
+            && p.DataConclusao is { } dc && dc.Year == hoje.Year && dc.Month == hoje.Month);
+        var emAberto = todosPedidos.Count(p => p.EstaEmAberto);
+
         var cards = new (string, string, string)[]
         {
-            (pedidos.Count.ToString(), "Total de Pedidos", Colors.Blue.Darken2),
-            (pendentes.ToString(), "Em Aberto", Colors.Red.Darken1),
-            ((pedidos.Count - pendentes).ToString(), "Concluídos/Cancelados", Colors.Green.Darken2),
+            (pedidosDoMes.ToString(), $"Pedidos do Mês ({nomeMes})", Colors.Blue.Darken2),
+            (concluidosNoMes.ToString(), $"Concluídos no Mês ({nomeMes})", Colors.Green.Darken2),
+            (emAberto.ToString(), "Em Aberto (Total)", Colors.Red.Darken1),
         };
 
         GerarDocumentoPadrao(caminhoDestino, "Lista de Pedidos de Intervenção",
@@ -1914,6 +1932,240 @@ public partial class RelatorioService
                         .FontColor(e.EmAberto > 0 ? Colors.Red.Darken1 : Colors.Grey.Lighten1);
                 }
             });
+        });
+    }
+
+    // =========================================================================
+    // RELATÓRIO: PEDIDOS DE INTERVENÇÃO — MÊS ESCOLHIDO (PDF, com tempos de conclusão)
+    // =========================================================================
+
+    /// <summary>
+    /// Relatório mensal dos Pedidos de Intervenção para um mês à escolha (ver
+    /// Views/RelatoriosWindow.GerarPedidosMesEscolhido_Click), com as mesmas estatísticas de tempo
+    /// dos cartões do módulo Pedidos (ver Views/PedidosWindow.AtualizarCartoesResumo), mas
+    /// calculadas para o mês escolhido em vez de para o mês corrente:
+    ///  - Tempo Médio de Conclusão (Mês) e (Mês Anterior): só pedidos FEITOS nesse mês e já
+    ///    concluídos — agrupa pela data do PEDIDO;
+    ///  - Tempo Médio de Conclusão (Ano) e Concluídos no Ano: pedidos CONCLUÍDOS no ano do mês
+    ///    escolhido, até ao fim desse mês — agrupa pela data de CONCLUSÃO (assim, um relatório de
+    ///    um mês passado não muda com conclusões posteriores);
+    ///  - todas as médias excluem o tempo em que cada pedido esteve "Em Espera" (ver
+    ///    <see cref="PedidoIntervencao.DiasParaConclusaoExcluindoEspera"/>).
+    /// Inclui ainda a distribuição por estado dos pedidos do mês, a lista dos pedidos concluídos no
+    /// mês e a lista dos pedidos feitos no mês que ainda estão por resolver.
+    /// </summary>
+    public void GerarRelatorioPedidosMes(string caminhoDestino, int ano, int mes)
+    {
+        var cultura = new System.Globalization.CultureInfo("pt-PT");
+        string NomeMes(DateTime d)
+        {
+            var nome = d.ToString("MMMM", cultura);
+            return char.ToUpper(nome[0]) + nome[1..];
+        }
+
+        var inicioMes = new DateTime(ano, mes, 1);
+        var fimMes = inicioMes.AddMonths(1).AddDays(-1);
+        var mesAnterior = inicioMes.AddMonths(-1);
+        var nomeMes = NomeMes(inicioMes);
+        var nomeMesAnterior = NomeMes(mesAnterior);
+
+        var todos = _db.PedidosIntervencao.AsNoTracking()
+            .Include(p => p.Escola)
+            .ToList();
+
+        bool NoMes(DateTime d, DateTime referencia) => d.Year == referencia.Year && d.Month == referencia.Month;
+
+        // ---- Contagens do mês ----
+        var pedidosDoMes = todos.Where(p => NoMes(p.DataPedido, inicioMes))
+            .OrderBy(p => p.DataPedido).ToList();
+        var concluidosNoMes = todos
+            .Where(p => p.Estado == EstadoPedido.Concluido && p.DataConclusao is { } dc && NoMes(dc, inicioMes))
+            .OrderBy(p => p.DataConclusao).ToList();
+        var doMesAindaEmAberto = pedidosDoMes.Where(p => p.EstaEmAberto).ToList();
+        var canceladosDoMes = pedidosDoMes.Count(p => p.Estado == EstadoPedido.Cancelado);
+
+        // ---- Tempos de conclusão (mesmas regras dos cartões do módulo Pedidos) ----
+        var concluidosFeitosNoMes = todos.Where(p => p.Estado == EstadoPedido.Concluido && NoMes(p.DataPedido, inicioMes));
+        var concluidosFeitosNoMesAnterior = todos.Where(p => p.Estado == EstadoPedido.Concluido && NoMes(p.DataPedido, mesAnterior));
+        var concluidosNoAno = todos
+            .Where(p => p.Estado == EstadoPedido.Concluido && p.DataConclusao is { } dc
+                        && dc.Year == ano && dc.Date <= fimMes)
+            .ToList();
+
+        double? Media(IEnumerable<PedidoIntervencao> pedidos)
+        {
+            var dias = pedidos.Select(p => p.DiasParaConclusaoExcluindoEspera).Where(d => d != null).Select(d => d!.Value).ToList();
+            return dias.Count == 0 ? null : dias.Average();
+        }
+        string FormatarMedia(double? media) => media == null ? "—" : $"{media.Value.ToString("0.#", cultura)} dias";
+
+        var mediaMes = Media(concluidosFeitosNoMes);
+        var mediaMesAnterior = Media(concluidosFeitosNoMesAnterior);
+        var mediaAno = Media(concluidosNoAno);
+
+        var branco = Colors.White;
+        var corFundoAlternado = Colors.Grey.Lighten5;
+
+        var cards = new (string, string, string)[]
+        {
+            (pedidosDoMes.Count.ToString(), $"Pedidos Feitos em {nomeMes}", Colors.Blue.Darken2),
+            (concluidosNoMes.Count.ToString(), $"Concluídos em {nomeMes}", Colors.Green.Darken2),
+            (doMesAindaEmAberto.Count.ToString(), "Do Mês Ainda em Aberto", Colors.Red.Darken1),
+            (canceladosDoMes.ToString(), "Do Mês Cancelados", Colors.Grey.Darken1),
+        };
+
+        GerarDocumentoPadrao(caminhoDestino, $"Pedidos de Intervenção — {nomeMes} de {ano}",
+            "Pedidos de intervenção do mês, tempos médios de conclusão e pedidos por resolver.",
+            pedidosDoMes.Count, cards, col =>
+        {
+            // ---- Tempos de conclusão ----
+            col.Item().PaddingTop(2).Text("Tempos Médios de Conclusão").FontSize(11).Bold().FontColor(Colors.Blue.Darken2);
+            col.Item().PaddingBottom(6)
+                .Text("Os tempos excluem os períodos em que os pedidos estiveram \"Em Espera\" (dependentes de terceiros, " +
+                      "por exemplo, aquisição de equipamento ou material).")
+                .FontSize(7.5f).Italic().FontColor(Colors.Grey.Darken1);
+
+            DesenharCartoesResumo(col, new (string, string, string)[]
+            {
+                (FormatarMedia(mediaMes), $"Tempo Médio de Conclusão ({nomeMes})", Colors.Blue.Darken2),
+                (FormatarMedia(mediaMesAnterior), $"Tempo Médio de Conclusão ({nomeMesAnterior})", Colors.Teal.Darken2),
+                (FormatarMedia(mediaAno), $"Tempo Médio de Conclusão ({ano}, até {nomeMes})", Colors.Indigo.Darken2),
+                (concluidosNoAno.Count.ToString(), $"Concluídos em {ano} (até {nomeMes})", Colors.Green.Darken2),
+            });
+
+            // Comparação com o mês anterior, em texto (só quando há média nos dois meses).
+            if (mediaMes != null && mediaMesAnterior != null)
+            {
+                var diferenca = mediaMes.Value - mediaMesAnterior.Value;
+                var (texto, cor) = Math.Abs(diferenca) < 0.05
+                    ? ($"Tempo médio igual ao de {nomeMesAnterior}.", Colors.Grey.Darken1)
+                    : diferenca < 0
+                        ? ($"Pedidos concluídos, em média, {Math.Abs(diferenca).ToString("0.#", cultura)} dias mais depressa do que em {nomeMesAnterior}.", Colors.Green.Darken2)
+                        : ($"Pedidos concluídos, em média, {diferenca.ToString("0.#", cultura)} dias mais devagar do que em {nomeMesAnterior}.", Colors.Red.Darken1);
+                col.Item().PaddingBottom(8).Text(texto).FontSize(8.5f).Bold().FontColor(cor);
+            }
+
+            col.Item().PaddingBottom(10)
+                .Text($"Mês e mês anterior: pedidos feitos nesse mês e já concluídos. Ano: pedidos concluídos em {ano} " +
+                      $"até ao fim de {nomeMes}, independentemente da data do pedido.")
+                .FontSize(7).FontColor(Colors.Grey.Darken1);
+
+            if (pedidosDoMes.Count == 0 && concluidosNoMes.Count == 0)
+            {
+                SemRegistos(col, $"Não existem pedidos de intervenção feitos ou concluídos em {nomeMes} de {ano}.");
+                return;
+            }
+
+            // ---- Distribuição por estado dos pedidos do mês ----
+            if (pedidosDoMes.Count > 0)
+            {
+                var porEstado = pedidosDoMes
+                    .GroupBy(p => p.Estado)
+                    .Select(g => (EstadoCores.NomeExibicaoEstadoPedido(g.Key), g.Count()))
+                    .OrderByDescending(g => g.Item2)
+                    .ToList();
+                GraficoBarras(col, $"Pedidos Feitos em {nomeMes} — Estado Atual", porEstado);
+            }
+
+            // ---- Pedidos concluídos no mês ----
+            col.Item().PaddingTop(8).Text($"Pedidos Concluídos em {nomeMes} ({concluidosNoMes.Count})")
+                .FontSize(11).Bold().FontColor(Colors.Blue.Darken2);
+
+            if (concluidosNoMes.Count == 0)
+            {
+                col.Item().PaddingVertical(6).Text("Nenhum pedido concluído neste mês.").FontSize(8.5f).Italic().FontColor(Colors.Grey.Darken1);
+            }
+            else
+            {
+                col.Item().PaddingTop(4).Table(table =>
+                {
+                    table.ColumnsDefinition(cols =>
+                    {
+                        cols.ConstantColumn(48);
+                        cols.ConstantColumn(48);
+                        cols.RelativeColumn(2.3f);
+                        cols.RelativeColumn(3.6f);
+                        cols.ConstantColumn(42);
+                        cols.ConstantColumn(42);
+                    });
+
+                    table.Header(h =>
+                    {
+                        h.Cell().Element(CellHeaderPadrao).Text("Pedido").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).Text("Conclusão").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).Text("Escola").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).Text("Razão").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).AlignCenter().Text("Dias").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).AlignCenter().Text("Em Espera").FontSize(6.5f).Bold().FontColor(branco);
+                    });
+
+                    for (var i = 0; i < concluidosNoMes.Count; i++)
+                    {
+                        var p = concluidosNoMes[i];
+                        var bg = i % 2 == 0 ? branco : corFundoAlternado;
+                        IContainer Cell(IContainer c) => CellDadosPadrao(c, bg);
+
+                        table.Cell().Element(Cell).Text(p.DataPedido.ToString("dd-MM-yyyy")).FontSize(7);
+                        table.Cell().Element(Cell).Text(p.DataConclusao!.Value.ToString("dd-MM-yyyy")).FontSize(7);
+                        table.Cell().Element(Cell).Text(p.Escola?.Nome ?? "—").FontSize(7.5f);
+                        table.Cell().Element(Cell).Text(p.Razao).FontSize(7.5f);
+                        table.Cell().Element(Cell).AlignCenter().Text((p.DiasParaConclusaoExcluindoEspera ?? 0).ToString()).FontSize(7.5f).Bold();
+                        table.Cell().Element(Cell).AlignCenter().Text(p.DiasEmEsperaAcumulados > 0 ? p.DiasEmEsperaAcumulados.ToString() : "—")
+                            .FontSize(7).FontColor(Colors.Grey.Darken1);
+                    }
+                });
+                col.Item().PaddingTop(2).Text("Dias: tempo até à conclusão, sem contar o tempo \"Em Espera\". Em Espera: dias que o pedido esteve nesse estado.")
+                    .FontSize(6.5f).Italic().FontColor(Colors.Grey.Darken1);
+            }
+
+            // ---- Pedidos do mês ainda por resolver ----
+            col.Item().PaddingTop(12).Text($"Pedidos Feitos em {nomeMes} Ainda em Aberto ({doMesAindaEmAberto.Count})")
+                .FontSize(11).Bold().FontColor(Colors.Blue.Darken2);
+
+            if (doMesAindaEmAberto.Count == 0)
+            {
+                col.Item().PaddingVertical(6).Text("Todos os pedidos feitos neste mês já foram resolvidos.").FontSize(8.5f).Italic().FontColor(Colors.Green.Darken2);
+            }
+            else
+            {
+                col.Item().PaddingTop(4).Table(table =>
+                {
+                    table.ColumnsDefinition(cols =>
+                    {
+                        cols.ConstantColumn(48);
+                        cols.RelativeColumn(2.3f);
+                        cols.RelativeColumn(3.6f);
+                        cols.ConstantColumn(64);
+                        cols.ConstantColumn(38);
+                    });
+
+                    table.Header(h =>
+                    {
+                        h.Cell().Element(CellHeaderPadrao).Text("Pedido").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).Text("Escola").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).Text("Razão").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).AlignCenter().Text("Estado").FontSize(7).Bold().FontColor(branco);
+                        h.Cell().Element(CellHeaderPadrao).AlignCenter().Text("Dias").FontSize(7).Bold().FontColor(branco);
+                    });
+
+                    for (var i = 0; i < doMesAindaEmAberto.Count; i++)
+                    {
+                        var p = doMesAindaEmAberto[i];
+                        var bg = i % 2 == 0 ? branco : corFundoAlternado;
+                        IContainer Cell(IContainer c) => CellDadosPadrao(c, bg);
+
+                        table.Cell().Element(Cell).Text(p.DataPedido.ToString("dd-MM-yyyy")).FontSize(7);
+                        table.Cell().Element(Cell).Text(p.Escola?.Nome ?? "—").FontSize(7.5f);
+                        table.Cell().Element(Cell).Text(p.Razao).FontSize(7.5f);
+                        table.Cell().Element(Cell).AlignCenter().Text(EstadoCores.NomeExibicaoEstadoPedido(p.Estado)).FontSize(7)
+                            .FontColor(Colors.Orange.Darken2);
+                        table.Cell().Element(Cell).AlignCenter().Text(p.DiasEmAberto.ToString()).FontSize(7.5f)
+                            .FontColor(p.DiasEmAberto > 21 ? Colors.Red.Darken1 : Colors.Grey.Darken2);
+                    }
+                });
+                col.Item().PaddingTop(2).Text("Dias: dias em aberto desde a data do pedido até hoje (a vermelho, mais de 21 dias).")
+                    .FontSize(6.5f).Italic().FontColor(Colors.Grey.Darken1);
+            }
         });
     }
 

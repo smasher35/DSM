@@ -578,6 +578,16 @@ public partial class RelatoriosWindow : Window
         GerarPdf($"Resumo_Pedidos_Estado_{DateTime.Today:yyyyMMdd}.pdf",
             caminho => new RelatorioService(App.Db).GerarResumoPedidosPorEstado(caminho));
 
+    private void GerarPedidosMesEscolhido_Click(object sender, RoutedEventArgs e)
+    {
+        var escolha = EscolherMesWindow.Perguntar(this, CmbAno?.SelectedItem as int?, CmbMes != null ? CmbMes.SelectedIndex + 1 : null);
+        if (escolha == null) return;
+        var (ano, mes) = escolha.Value;
+
+        GerarPdf($"Pedidos_Intervencao_{NomesMeses[mes - 1]}_{ano}.pdf",
+            caminho => new RelatorioService(App.Db).GerarRelatorioPedidosMes(caminho, ano, mes));
+    }
+
     private void GerarListaAtividadesDisiaAno_Click(object sender, RoutedEventArgs e)
     {
         var ano = (int)CmbAno.SelectedItem;
