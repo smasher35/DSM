@@ -42,7 +42,7 @@ namespace LeiriaDISIA.Views;
 ///    Sim/Não para campos Booleanos).
 ///
 /// Uma linha completa (Tipo + Subtipo escolhidos) representa DUAS condições combinadas com E
-/// ("Tipo = Computador de Secretária E Tipo de Disco = SSD") — ver <see cref="ObterFiltros"/>, que
+/// ("Tipo = Computador de Secretária E Tipo de Disco = SSD") — ver <see cref="ObterLinhasFiltro"/>, que
 /// as traduz para o motor de comparação partilhado com a Pesquisa Avançada de Atividades DISIA
 /// (item 3.1) — ver <see cref="PesquisaAvancadaService"/>. Sem Subtipo escolhido, representa só
 /// "Tipo = &lt;valor&gt;".
@@ -77,7 +77,7 @@ public partial class PesquisaAvancadaEquipamentoWindow : Window
 
     /// <summary>Controlos WPF de uma linha de filtro construída dinamicamente — agrupados aqui para
     /// não precisar de percorrer <see cref="PainelFiltros"/> à procura deles sempre que é preciso
-    /// ler o filtro atual (ver <see cref="ObterFiltros"/>).</summary>
+    /// ler o filtro atual (ver <see cref="ObterLinhasFiltro"/>).</summary>
     private class LinhaFiltroUi
     {
         public StackPanel Painel = null!;
@@ -271,13 +271,14 @@ public partial class PesquisaAvancadaEquipamentoWindow : Window
         };
     }
 
-    /// <summary>Traduz cada linha de filtro em 0, 1 ou 2 <see cref="FiltroPesquisa{T}"/> (0 se ainda
-    /// incompleta, 2 quando há um Subtipo escolhido — as duas condições combinam-se com E através
-    /// do motor partilhado, sem precisar de nenhuma lógica especial em
-    /// <see cref="PesquisaAvancadaService.Aplicar{T}"/>).</summary>
-    private List<FiltroPesquisa<Equipamento>> ObterFiltros()
+    /// <summary>Traduz cada linha de filtro numa lista de 0, 1 ou 2 <see cref="FiltroPesquisa{T}"/>
+    /// (0 se ainda incompleta, 2 quando há um Subtipo escolhido — Tipo E Subtipo). As linhas são
+    /// depois combinadas por <see cref="PesquisaAvancadaService.AplicarPorLinhas{T}"/>: linhas com
+    /// "=" sobre o mesmo subtipo (ex.: Tipo de Disco = SSD e Tipo de Disco = NVMe) ou sobre o
+    /// tipo (Computador de Secretária e Portátil) são alternativas (OU); as restantes somam-se (E).</summary>
+    private List<IReadOnlyList<FiltroPesquisa<Equipamento>>> ObterLinhasFiltro()
     {
-        var resultado = new List<FiltroPesquisa<Equipamento>>();
+        var linhasFiltro = new List<IReadOnlyList<FiltroPesquisa<Equipamento>>>();
         var campoTipo = _todosOsCampos.FirstOrDefault(c => c.Chave == "Tipo");
 
         foreach (var l in _linhas)
@@ -285,6 +286,8 @@ public partial class PesquisaAvancadaEquipamentoWindow : Window
             if (l.CmbTipo.SelectedItem is not PesquisaAvancadaService.TipoEquipamentoPesquisavel tipoEscolhido)
                 continue; // linha ainda sem tipo escolhido — incompleta, ignorada
 
+            var resultado = new List<FiltroPesquisa<Equipamento>>();
+            linhasFiltro.Add(resultado);
             resultado.Add(new FiltroPesquisa<Equipamento>
             {
                 Campo = campoTipo,
@@ -308,13 +311,12 @@ public partial class PesquisaAvancadaEquipamentoWindow : Window
             });
         }
 
-        return resultado;
+        return linhasFiltro;
     }
 
     private void Pesquisar_Click(object sender, RoutedEventArgs e)
     {
-        var filtros = ObterFiltros();
-        _resultado = PesquisaAvancadaService.Aplicar(_todosEquipamentos, filtros);
+        _resultado = PesquisaAvancadaService.AplicarPorLinhas(_todosEquipamentos, ObterLinhasFiltro());
 
         Grid.ItemsSource = _resultado.Select(eq => new LinhaResultado
         {
@@ -356,7 +358,7 @@ public partial class PesquisaAvancadaEquipamentoWindow : Window
 
         try
         {
-            var descricaoFiltros = PesquisaAvancadaService.Descrever(ObterFiltros());
+            var descricaoFiltros = PesquisaAvancadaService.DescreverPorLinhas(ObterLinhasFiltro());
             var servico = new RelatorioService(App.Db);
             servico.GerarListaEquipamento(dialog.FileName, _resultado.Select(eq => eq.Id).ToList(),
                 tituloPersonalizado: "Pesquisa Avançada de Equipamento",

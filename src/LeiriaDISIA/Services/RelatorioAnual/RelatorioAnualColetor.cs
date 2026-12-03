@@ -20,7 +20,10 @@ public class RelatorioAnualColetor
 
     public RelatorioAnualColetor(AppDbContext db) => _db = db;
 
-    public RelatorioAnualDados Recolher(int ano, string autor, string divisao, string telefone, string email)
+    /// <param name="incluirAnoAnterior">Recolhe também os números do ano anterior (para o capítulo de
+    /// comparação), se existirem intervenções registadas nesse ano.</param>
+    public RelatorioAnualDados Recolher(int ano, string autor, string divisao, string telefone, string email,
+        bool incluirAnoAnterior = true)
     {
         var dados = new RelatorioAnualDados
         {
@@ -354,6 +357,12 @@ public class RelatorioAnualColetor
         dl.DeslocacoesComDistancia = deslocacoes.Count(d => d.Km is > 0);
         dl.KmEstimados = deslocacoes.Where(d => d.Km is > 0).Sum(d => 2 * d.Km!.Value);
         dl.DiasComIntervencoes = deslocacoes.Select(d => d.Dia).Distinct().Count();
+
+        // ---------------- Ano anterior (comparação) ----------------
+        // Recalculado a partir dos registos atuais da aplicação, com exatamente as mesmas regras —
+        // não depende de nenhum relatório guardado. Só quando há intervenções nesse ano.
+        if (incluirAnoAnterior && _db.Intervencoes.Any(i => i.Ano == ano - 1 && i.Estado != EstadoIntervencao.Cancelada))
+            dados.AnoAnterior = Recolher(ano - 1, autor, divisao, telefone, email, incluirAnoAnterior: false);
 
         return dados;
     }

@@ -761,23 +761,8 @@ public partial class EquipamentoEditWindow : Window
     /// painel fixo ("Características do Computador/Rede/Câmara/Monitor/Projetor"), pelo que têm
     /// de ser excluídas daqui, ou apareceriam duplicadas no painel dinâmico "Características
     /// Adicionais".</summary>
-    private static readonly Dictionary<string, HashSet<string>> NomesCaracteristicasEmbutidasPorGrupo = new()
-    {
-        [GruposCaracteristicasEquipamento.Computador] = new() { "Processador", "Tipo de Memória", "Memória (GB)", "Tipo de Disco", "Tamanho do Disco (GB)", "Sistema Operativo" },
-        [GruposCaracteristicasEquipamento.Rede] = new() { "Nº de Portas", "Velocidade" },
-        [GruposCaracteristicasEquipamento.Camera] = new() { "Tipo", "Resolução" },
-        [GruposCaracteristicasEquipamento.Monitor] = new() { "Tipo de Painel", "Polegadas", "Resolução" },
-        [GruposCaracteristicasEquipamento.Projetor] = new() { "Luminosidade (Lumens)", "Resolução" },
-        // Faltava esta entrada — sem ela, NENHUMA característica do grupo Impressora era excluída
-        // do painel dinâmico "Características Adicionais" (o TryGetValue abaixo falhava, e a
-        // condição de filtro trata "sem lista nenhuma" como "não excluir nada"), pelo que "Tipo de
-        // Impressora", "Tipo de Ligação" e "Impressão a cores" — já configuradas como
-        // características do grupo em Dados Fixos, e cada uma já com o seu próprio campo fixo
-        // (CmbTipoImpressora, CmbLigacaoImpressora, ChkImpressaoCor) — apareciam TAMBÉM no painel
-        // dinâmico, duplicadas. "Cartuchos" não tem campo fixo equivalente, por isso não entra
-        // aqui, e continua (corretamente) só no painel dinâmico.
-        [GruposCaracteristicasEquipamento.Impressora] = new() { "Tipo de Impressora", "Tipo de Ligação", "Impressão a cores" }
-    };
+    private static readonly IReadOnlyDictionary<string, HashSet<string>> NomesCaracteristicasEmbutidasPorGrupo =
+        GruposCaracteristicasEquipamento.NomesCaracteristicasEmbutidas;
 
     private void AtualizarCaracteristicasAdicionais(string grupoCaracteristicas, string? tipo)
     {

@@ -117,7 +117,8 @@ public static partial class RelatorioAnualPdf
 
         if (d.Equipamento.TotalParque > 0)
             lista.Add($"O inventário do parque informático escolar soma {N(d.Equipamento.TotalParque)} equipamentos em uso, " +
-                      $"dos quais {N(d.Equipamento.Computadores)} computadores.");
+                      $"dos quais {N(d.Equipamento.Computadores)} computadores" +
+                      (d.InventarioEmCurso ? " — inventário ainda em curso, a completar à medida que se realizam as intervenções nas escolas." : "."));
 
         if (d.Equipamento.ComputadoresWindows10 > 0)
             lista.Add($"Ponto de atenção: {N(d.Equipamento.ComputadoresWindows10)} computadores ainda utilizam o Windows 10, " +

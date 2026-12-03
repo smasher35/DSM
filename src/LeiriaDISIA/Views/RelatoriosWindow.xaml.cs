@@ -374,6 +374,7 @@ public partial class RelatoriosWindow : Window
                 var dados = new LeiriaDISIA.Services.RelatorioAnual.RelatorioAnualColetor(App.Db)
                     .Recolher(ano, TxtAutor.Text, TxtDivisao.Text, TxtTelefone.Text, TxtEmail.Text);
                 dados.ApenasEscolas = apenasEscolas;
+                dados.InventarioEmCurso = ChkInventarioEmCurso.IsChecked == true;
                 LeiriaDISIA.Services.RelatorioAnual.RelatorioAnualPdf.Gerar(dados, AppAssets.LogoMunicipio, AppAssets.LogoDisia, caminho);
             }
             finally
@@ -694,6 +695,25 @@ public partial class RelatoriosWindow : Window
     private void GerarListaEquipamento_Click(object sender, RoutedEventArgs e) =>
         GerarPdf($"Lista_Equipamento_Informatico_{DateTime.Today:yyyyMMdd}.pdf",
             caminho => new RelatorioService(App.Db).GerarListaEquipamento(caminho));
+
+    /// <summary>Relatório "Diagnóstico de Armazenamento": computadores com HDD vs SSD/NVMe,
+    /// correlações com as restantes características e plano de upgrade (A4 retrato).</summary>
+    private void GerarDiagnosticoDiscos_Click(object sender, RoutedEventArgs e) =>
+        GerarPdf($"Diagnostico_Discos_HDD_SSD_{DateTime.Today:yyyyMMdd}.pdf", caminho =>
+        {
+            System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            try
+            {
+                var dados = new LeiriaDISIA.Services.RelatorioDiscos.RelatorioDiscosColetor(App.Db)
+                    .Recolher(TxtAutor.Text, TxtDivisao.Text, TxtTelefone.Text, TxtEmail.Text);
+                dados.InventarioEmCurso = ChkInventarioEmCurso.IsChecked == true;
+                LeiriaDISIA.Services.RelatorioDiscos.RelatorioDiscosPdf.Gerar(dados, AppAssets.LogoMunicipio, AppAssets.LogoDisia, caminho);
+            }
+            finally
+            {
+                System.Windows.Input.Mouse.OverrideCursor = null;
+            }
+        });
 
     private void GerarResumoObsolescencia_Click(object sender, RoutedEventArgs e) =>
         GerarPdf($"Resumo_Obsolescencia_{DateTime.Today:yyyyMMdd}.pdf",

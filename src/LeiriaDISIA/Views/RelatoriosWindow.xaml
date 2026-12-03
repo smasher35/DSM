@@ -196,6 +196,11 @@
                                                TextWrapping="Wrap" Margin="0,0,0,4" />
                                     <TextBlock Text="Relatório completo do ano selecionado (usa o Ano escolhido acima): análises, gráficos, conclusões e propostas."
                                                TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10" />
+                                    <!-- Aviso "inventário em curso" no capítulo do parque informático dos dois
+                                         relatórios anuais em PDF — desligar quando o inventário estiver completo. -->
+                                    <CheckBox x:Name="ChkInventarioEmCurso" IsChecked="True" Margin="0,0,0,8" FontSize="10.5"
+                                              Content="Parque ainda em inventariação (mostrar aviso)"
+                                              ToolTip="Mostra, no capítulo do parque informático, um aviso de que o inventário ainda não está completo e está a ser feito à medida que se realizam as intervenções nas escolas." />
                                     <!-- Relatório Anual em PDF (A4 retrato) — ver Services/RelatorioAnual. -->
                                     <Button Content="📊 Gerar Relatório Anual (PDF)" Style="{StaticResource ReportButton}"
                                             Click="GerarAnualPdf_Click" Padding="8,10"
@@ -284,6 +289,15 @@
                             <TextBlock Text="Classificação por nível e por tipo de equipamento."
                                        TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10" Height="46" />
                             <Button Content="📊 Gerar PDF" Style="{StaticResource PrimaryButton}" Click="GerarResumoObsolescencia_Click" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Width="300" Margin="0,0,16,16">
+                        <StackPanel>
+                            <TextBlock Text="Diagnóstico de Discos (HDD vs SSD/NVMe)" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushPrimary}" Margin="0,0,0,4" TextWrapping="Wrap" />
+                            <TextBlock Text="Computadores com discos lentos e rápidos, correlações (idade, memória, processador, SO, escola) e plano de upgrade."
+                                       TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10" Height="46" />
+                            <Button Content="💽 Gerar Relatório (PDF)" Style="{StaticResource PrimaryButton}" Click="GerarDiagnosticoDiscos_Click" HorizontalAlignment="Stretch" />
                         </StackPanel>
                     </Border>
 

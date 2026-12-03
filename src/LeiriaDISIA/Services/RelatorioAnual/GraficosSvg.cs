@@ -187,7 +187,7 @@ internal static class GraficosSvg
     /// </summary>
     public static string BarrasHorizontais(double largura, IReadOnlyList<(string Rotulo, int Valor)> itens,
         string corUnica, IReadOnlyList<string>? cores = null, bool mostrarPercentagem = true,
-        double larguraRotulo = 150, double alturaLinha = 20, int? total = null)
+        double larguraRotulo = 150, double alturaLinha = 20, int? total = null, Func<int, string>? formatarValor = null)
     {
         var altura = Math.Max(alturaLinha, itens.Count * alturaLinha) + 4;
         var sb = Inicio(largura, altura);
@@ -206,7 +206,8 @@ internal static class GraficosSvg
             var w = Math.Max(valor > 0 ? 3 : 0, largBarra * valor / max);
             if (w > 0)
                 sb.Append($"<rect x=\"{F(larguraRotulo)}\" y=\"{F(y + alturaLinha * 0.2)}\" width=\"{F(w)}\" height=\"{F(alturaLinha * 0.6)}\" rx=\"3\" fill=\"{cor}\" />");
-            var textoValor = mostrarPercentagem && soma > 0 ? $"{N(valor)}  ({N(100.0 * valor / soma, 1)}%)" : N(valor);
+            var textoValor = formatarValor != null ? formatarValor(valor)
+                : mostrarPercentagem && soma > 0 ? $"{N(valor)}  ({N(100.0 * valor / soma, 1)}%)" : N(valor);
             Texto(sb, larguraRotulo + largBarra + 6, y + alturaLinha / 2 + 3, textoValor, 7.8, CorTexto, "start", negrito: true);
         }
 
@@ -449,6 +450,204 @@ internal static class GraficosSvg
             sb.Append($"<clipPath id=\"c\"><rect x=\"0.5\" y=\"0.5\" width=\"{F(largura - 1)}\" height=\"{F(altura - 1)}\" rx=\"{F(raio)}\" /></clipPath>");
             sb.Append($"<rect x=\"0\" y=\"0\" width=\"4\" height=\"{F(altura)}\" fill=\"{corFaixa}\" clip-path=\"url(#c)\" />");
         }
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Barras horizontais a 100% (uma por categoria), divididas pelas séries indicadas — ex.: para
+    /// cada faixa de memória, a percentagem de computadores com HDD / SSD / NVMe. Percentagem escrita
+    /// dentro de cada segmento (quando cabe), nº de casos à direita e legenda no topo.
+    /// </summary>
+    public static string Barras100(double largura, IReadOnlyList<(string Rotulo, IReadOnlyList<int> Valores)> linhas,
+        IReadOnlyList<(string Nome, string Cor)> series, double larguraRotulo = 130, double alturaLinha = 22, bool legenda = true)
+    {
+        var topo = legenda ? 20.0 : 2.0;
+        var altura = AlturaBarras100(linhas.Count, alturaLinha, legenda);
+        var sb = Inicio(largura, altura);
+        const double larguraTotal = 40;
+        var largBarra = largura - larguraRotulo - larguraTotal - 4;
+
+        if (legenda)
+        {
+            var lx = larguraRotulo;
+            foreach (var (nome, cor) in series)
+            {
+                sb.Append($"<rect x=\"{F(lx)}\" y=\"3\" width=\"9\" height=\"9\" rx=\"2\" fill=\"{cor}\" />");
+                Texto(sb, lx + 13, 11, nome, 7.5, CorTexto, "start");
+                lx += nome.Length * 4.2 + 30;
+            }
+            Texto(sb, largura - 2, 11, "nº", 7, CorTextoSuave, "end", negrito: true);
+        }
+
+        for (var i = 0; i < linhas.Count; i++)
+        {
+            var (rotulo, valores) = linhas[i];
+            var y = topo + i * alturaLinha;
+            var yb = y + alturaLinha * 0.16;
+            var hb = alturaLinha * 0.68;
+            var total = valores.Sum();
+            Texto(sb, larguraRotulo - 7, y + alturaLinha / 2 + 3, Encurtar(rotulo, (int)(larguraRotulo / 4.2)), 7.8, CorTexto, "end");
+            sb.Append($"<clipPath id=\"b{i}\"><rect x=\"{F(larguraRotulo)}\" y=\"{F(yb)}\" width=\"{F(largBarra)}\" height=\"{F(hb)}\" rx=\"3.5\" /></clipPath>");
+            sb.Append($"<rect x=\"{F(larguraRotulo)}\" y=\"{F(yb)}\" width=\"{F(largBarra)}\" height=\"{F(hb)}\" rx=\"3.5\" fill=\"#F1F5F9\" />");
+            var x = larguraRotulo;
+            for (var s2 = 0; s2 < series.Count && total > 0; s2++)
+            {
+                var v = s2 < valores.Count ? valores[s2] : 0;
+                if (v <= 0) continue;
+                var w = largBarra * v / total;
+                sb.Append($"<rect x=\"{F(x)}\" y=\"{F(yb)}\" width=\"{F(w)}\" height=\"{F(hb)}\" fill=\"{series[s2].Cor}\" clip-path=\"url(#b{i})\" />");
+                if (x > larguraRotulo)
+                    sb.Append($"<line x1=\"{F(x)}\" y1=\"{F(yb)}\" x2=\"{F(x)}\" y2=\"{F(yb + hb)}\" stroke=\"#FFFFFF\" stroke-width=\"1\" />");
+                if (w >= 26)
+                    Texto(sb, x + w / 2, yb + hb / 2 + 2.8, $"{N(100.0 * v / total)}%", 7, "#FFFFFF", negrito: true);
+                x += w;
+            }
+            Texto(sb, largura - 2, y + alturaLinha / 2 + 3, N(total), 8, "#0F2A44", "end", negrito: true);
+        }
+
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    public static float AlturaBarras100(int nLinhas, double alturaLinha = 22, bool legenda = true) =>
+        (float)((legenda ? 20 : 2) + nLinhas * alturaLinha + 2);
+
+    /// <summary>
+    /// Gráfico de dispersão (ex.: ano de aquisição × memória RAM, cor = tipo de disco). Valores de
+    /// Y discretos (4, 8, 16 GB…) são espalhados ligeiramente na vertical e na horizontal, de forma
+    /// determinística, para os pontos coincidentes não ficarem escondidos uns atrás dos outros.
+    /// </summary>
+    public static string Dispersao(double largura, double altura, IReadOnlyList<(double X, double Y, string Cor)> pontos,
+        double xMin, double xMax, IReadOnlyList<double> marcasY, string rotuloY, string rotuloX,
+        IReadOnlyList<(string Nome, string Cor)> legenda, Func<double, string>? formatarY = null)
+    {
+        var sb = Inicio(largura, altura);
+        const double margemEsq = 40, margemDir = 10, margemTopo = 22, margemBase = 30;
+        var x0 = margemEsq; var x1 = largura - margemDir;
+        var yTopo = margemTopo; var yBase = altura - margemBase;
+        var n = marcasY.Count;
+        // Eixo Y por categorias igualmente espaçadas (escala ordinal: 2, 4, 8, 16, 32 GB).
+        double YDe(double v)
+        {
+            var idx = 0; var melhor = double.MaxValue;
+            for (var i = 0; i < n; i++) { var dlt = Math.Abs(marcasY[i] - v); if (dlt < melhor) { melhor = dlt; idx = i; } }
+            return yBase - (yBase - yTopo) * (idx + 0.5) / n;
+        }
+        double XDe(double v) => x0 + (x1 - x0) * (v - xMin) / Math.Max(0.001, xMax - xMin);
+
+        for (var i = 0; i < n; i++)
+        {
+            var y = yBase - (yBase - yTopo) * (i + 0.5) / n;
+            var faixa = (yBase - yTopo) / n;
+            sb.Append($"<rect x=\"{F(x0)}\" y=\"{F(y - faixa / 2 + 1)}\" width=\"{F(x1 - x0)}\" height=\"{F(faixa - 2)}\" rx=\"3\" fill=\"{(i % 2 == 0 ? "#F8FAFC" : "#F1F5F9")}\" />");
+            Texto(sb, x0 - 6, y + 3, formatarY != null ? formatarY(marcasY[i]) : N(marcasY[i]), 7.2, CorTextoSuave, "end", negrito: true);
+        }
+        for (var ano = (int)Math.Ceiling(xMin); ano <= xMax; ano++)
+        {
+            var x = XDe(ano);
+            sb.Append($"<line x1=\"{F(x)}\" y1=\"{F(yTopo)}\" x2=\"{F(x)}\" y2=\"{F(yBase)}\" stroke=\"#FFFFFF\" stroke-width=\"1\" />");
+            sb.Append($"<line x1=\"{F(x)}\" y1=\"{F(yBase)}\" x2=\"{F(x)}\" y2=\"{F(yBase + 3)}\" stroke=\"{CorEixo}\" stroke-width=\"0.8\" />");
+            if ((xMax - xMin) <= 14 || ano % 2 == 0)
+                Texto(sb, x, yBase + 12, ano.ToString(CultureInfo.InvariantCulture), 7, CorTextoSuave);
+        }
+        Texto(sb, (x0 + x1) / 2, altura - 4, rotuloX, 7.2, CorTextoSuave);
+        Texto(sb, 9, (yTopo + yBase) / 2, rotuloY, 7.2, CorTextoSuave, rotacao: -90);
+
+        var faixaY = (yBase - yTopo) / Math.Max(1, n);
+        for (var i = 0; i < pontos.Count; i++)
+        {
+            var p = pontos[i];
+            // dispersão determinística (sequência de "golden ratio") dentro da faixa da categoria
+            var jy = ((i * 0.618034) % 1.0 - 0.5) * faixaY * 0.62;
+            var jx = ((i * 0.754877) % 1.0 - 0.5) * 0.35;
+            var cx = XDe(Math.Clamp(p.X + jx, xMin, xMax));
+            var cy = YDe(p.Y) + jy;
+            sb.Append($"<circle cx=\"{F(cx)}\" cy=\"{F(cy)}\" r=\"3.4\" fill=\"{p.Cor}\" fill-opacity=\"0.82\" stroke=\"#FFFFFF\" stroke-width=\"0.7\" />");
+        }
+
+        var lx = x0;
+        foreach (var (nome, cor) in legenda)
+        {
+            sb.Append($"<circle cx=\"{F(lx + 4)}\" cy=\"8\" r=\"4\" fill=\"{cor}\" />");
+            Texto(sb, lx + 12, 11, nome, 7.5, CorTexto, "start");
+            lx += nome.Length * 4.2 + 30;
+        }
+
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Ilustração vetorial de um disco: "HDD" (disco mecânico de 3,5" com prato e braço de
+    /// leitura), "SSD" (unidade de 2,5" com chips de memória) ou "NVMe" (módulo M.2 comprido).
+    /// </summary>
+    public static string IlustracaoDisco(string tipo, double largura, double altura, string cor)
+    {
+        var sb = Inicio(largura, altura);
+        var cx = largura / 2; var cy = altura / 2;
+        switch (tipo)
+        {
+            case "HDD":
+            {
+                var w = Math.Min(largura * 0.62, altura * 0.78); var h = w * 1.25;
+                if (h > altura - 4) { h = altura - 4; w = h / 1.25; }
+                var x = cx - w / 2; var y = cy - h / 2;
+                sb.Append($"<rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(w)}\" height=\"{F(h)}\" rx=\"{F(w * 0.07)}\" fill=\"#CBD5E1\" stroke=\"#94A3B8\" stroke-width=\"1\" />");
+                foreach (var (fx, fy) in new[] { (0.08, 0.06), (0.92, 0.06), (0.08, 0.94), (0.92, 0.94) })
+                    sb.Append($"<circle cx=\"{F(x + w * fx)}\" cy=\"{F(y + h * fy)}\" r=\"{F(w * 0.025)}\" fill=\"#94A3B8\" />");
+                var r = w * 0.4; var pcx = cx; var pcy = y + h * 0.42;
+                sb.Append($"<circle cx=\"{F(pcx)}\" cy=\"{F(pcy)}\" r=\"{F(r)}\" fill=\"#E2E8F0\" stroke=\"#94A3B8\" stroke-width=\"0.8\" />");
+                sb.Append($"<circle cx=\"{F(pcx)}\" cy=\"{F(pcy)}\" r=\"{F(r * 0.72)}\" fill=\"none\" stroke=\"#CBD5E1\" stroke-width=\"0.6\" />");
+                sb.Append($"<circle cx=\"{F(pcx)}\" cy=\"{F(pcy)}\" r=\"{F(r * 0.45)}\" fill=\"none\" stroke=\"#CBD5E1\" stroke-width=\"0.6\" />");
+                sb.Append($"<circle cx=\"{F(pcx)}\" cy=\"{F(pcy)}\" r=\"{F(r * 0.16)}\" fill=\"#94A3B8\" />");
+                // braço de leitura
+                var bx = x + w * 0.82; var by = y + h * 0.84;
+                sb.Append($"<line x1=\"{F(bx)}\" y1=\"{F(by)}\" x2=\"{F(pcx + r * 0.35)}\" y2=\"{F(pcy + r * 0.25)}\" stroke=\"{cor}\" stroke-width=\"{F(w * 0.05)}\" stroke-linecap=\"round\" />");
+                sb.Append($"<circle cx=\"{F(bx)}\" cy=\"{F(by)}\" r=\"{F(w * 0.07)}\" fill=\"{cor}\" />");
+                break;
+            }
+            case "SSD":
+            {
+                var w = Math.Min(largura * 0.62, altura * 0.78); var h = w * 1.4;
+                if (h > altura - 4) { h = altura - 4; w = h / 1.4; }
+                var x = cx - w / 2; var y = cy - h / 2;
+                sb.Append($"<rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(w)}\" height=\"{F(h)}\" rx=\"{F(w * 0.08)}\" fill=\"#1E293B\" />");
+                sb.Append($"<rect x=\"{F(x + w * 0.12)}\" y=\"{F(y + h * 0.12)}\" width=\"{F(w * 0.76)}\" height=\"{F(h * 0.42)}\" rx=\"{F(w * 0.04)}\" fill=\"{cor}\" />");
+                Texto(sb, cx, y + h * 0.37, "SSD", w * 0.2, "#FFFFFF", negrito: true);
+                for (var i = 0; i < 4; i++)
+                    sb.Append($"<rect x=\"{F(x + w * 0.14 + i * w * 0.19)}\" y=\"{F(y + h * 0.64)}\" width=\"{F(w * 0.14)}\" height=\"{F(h * 0.12)}\" rx=\"1\" fill=\"#475569\" />");
+                sb.Append($"<rect x=\"{F(x + w * 0.2)}\" y=\"{F(y + h * 0.88)}\" width=\"{F(w * 0.6)}\" height=\"{F(h * 0.06)}\" rx=\"1\" fill=\"#94A3B8\" />");
+                break;
+            }
+            default: // NVMe (M.2)
+            {
+                var w = Math.Min(largura * 0.9, altura * 2.6); var h = w * 0.3;
+                var x = cx - w / 2; var y = cy - h / 2;
+                sb.Append($"<rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(w)}\" height=\"{F(h)}\" rx=\"{F(h * 0.08)}\" fill=\"#065F46\" />");
+                // conector com dentes
+                for (var i = 0; i < 7; i++)
+                    sb.Append($"<rect x=\"{F(x - h * 0.06)}\" y=\"{F(y + h * 0.1 + i * h * 0.115)}\" width=\"{F(h * 0.1)}\" height=\"{F(h * 0.07)}\" fill=\"#FBBF24\" />");
+                sb.Append($"<rect x=\"{F(x + w * 0.08)}\" y=\"{F(y + h * 0.2)}\" width=\"{F(w * 0.18)}\" height=\"{F(h * 0.6)}\" rx=\"1.5\" fill=\"#0F172A\" />");
+                sb.Append($"<rect x=\"{F(x + w * 0.32)}\" y=\"{F(y + h * 0.15)}\" width=\"{F(w * 0.24)}\" height=\"{F(h * 0.7)}\" rx=\"1.5\" fill=\"#1E293B\" />");
+                sb.Append($"<rect x=\"{F(x + w * 0.6)}\" y=\"{F(y + h * 0.15)}\" width=\"{F(w * 0.24)}\" height=\"{F(h * 0.7)}\" rx=\"1.5\" fill=\"#1E293B\" />");
+                Texto(sb, x + w * 0.44, cy + h * 0.1, "NVMe", h * 0.28, cor, negrito: true);
+                sb.Append($"<circle cx=\"{F(x + w * 0.94)}\" cy=\"{F(cy)}\" r=\"{F(h * 0.13)}\" fill=\"#FFFFFF\" stroke=\"#94A3B8\" stroke-width=\"0.8\" />");
+                break;
+            }
+        }
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    /// <summary>Barra de progresso simples (fundo cinzento, preenchimento proporcional), para tabelas.</summary>
+    public static string BarraSimples(double largura, double altura, double percentagem, string cor)
+    {
+        var sb = Inicio(largura, altura);
+        var w = largura * Math.Clamp(percentagem, 0, 100) / 100;
+        sb.Append($"<rect x=\"0\" y=\"0\" width=\"{F(largura)}\" height=\"{F(altura)}\" rx=\"{F(altura / 2)}\" fill=\"#F1F5F9\" />");
+        if (w > 0)
+            sb.Append($"<rect x=\"0\" y=\"0\" width=\"{F(Math.Max(w, altura))}\" height=\"{F(altura)}\" rx=\"{F(altura / 2)}\" fill=\"{cor}\" />");
         sb.Append("</svg>");
         return sb.ToString();
     }

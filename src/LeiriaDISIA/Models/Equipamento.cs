@@ -34,6 +34,37 @@ public static class EstadosEquipamento
 /// </summary>
 public static class GruposCaracteristicasEquipamento
 {
+    /// <summary>(Dados Fixos v2) Nomes das características "embutidas" de cada grupo (ver
+    /// DbInitializer.MigrarCaracteristicasFixasEmbutidas): estão configuradas em Dados Fixos (para
+    /// gerir a lista de valores), mas o valor é guardado num CAMPO PRÓPRIO do equipamento (ex.:
+    /// Equipamento.TipoDisco) e não como característica adicional. Partilhado por:
+    ///  - Views/EquipamentoEditWindow — para não as repetir no painel "Características Adicionais";
+    ///  - Services/PesquisaAvancadaService — para não as oferecer também como
+    ///    "(característica adicional)", que procurava numa tabela onde nunca há valores (ex.:
+    ///    "Tipo de Disco (característica adicional) = SSD" não encontrava nenhum computador).</summary>
+    public static readonly IReadOnlyDictionary<string, HashSet<string>> NomesCaracteristicasEmbutidas =
+        new Dictionary<string, HashSet<string>>
+    {
+        [GruposCaracteristicasEquipamento.Computador] = new() { "Processador", "Tipo de Memória", "Memória (GB)", "Tipo de Disco", "Tamanho do Disco (GB)", "Sistema Operativo" },
+        [GruposCaracteristicasEquipamento.Rede] = new() { "Nº de Portas", "Velocidade" },
+        [GruposCaracteristicasEquipamento.Camera] = new() { "Tipo", "Resolução" },
+        [GruposCaracteristicasEquipamento.Monitor] = new() { "Tipo de Painel", "Polegadas", "Resolução" },
+        [GruposCaracteristicasEquipamento.Projetor] = new() { "Luminosidade (Lumens)", "Resolução" },
+        // Faltava esta entrada — sem ela, NENHUMA característica do grupo Impressora era excluída
+        // do painel dinâmico "Características Adicionais" (o TryGetValue abaixo falhava, e a
+        // condição de filtro trata "sem lista nenhuma" como "não excluir nada"), pelo que "Tipo de
+        // Impressora", "Tipo de Ligação" e "Impressão a cores" — já configuradas como
+        // características do grupo em Dados Fixos, e cada uma já com o seu próprio campo fixo
+        // (CmbTipoImpressora, CmbLigacaoImpressora, ChkImpressaoCor) — apareciam TAMBÉM no painel
+        // dinâmico, duplicadas. "Cartuchos" não tem campo fixo equivalente, por isso não entra
+        // aqui, e continua (corretamente) só no painel dinâmico.
+        [GruposCaracteristicasEquipamento.Impressora] = new() { "Tipo de Impressora", "Tipo de Ligação", "Impressão a cores" }
+    };
+
+    /// <summary>True se a característica (grupo + nome) tem campo próprio no equipamento.</summary>
+    public static bool EhEmbutida(string? grupo, string nome) =>
+        grupo != null && NomesCaracteristicasEmbutidas.TryGetValue(grupo, out var nomes) && nomes.Contains(nome);
+
     public const string Computador = "Computador";
     public const string Monitor = "Monitor";
     public const string Impressora = "Impressora";

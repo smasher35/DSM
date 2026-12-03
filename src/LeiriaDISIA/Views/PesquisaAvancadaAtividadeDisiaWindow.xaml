@@ -14,7 +14,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Text="Pesquisa Avançada de Atividades DISIA" Style="{StaticResource SectionTitleStyle}" FontSize="18" Margin="0,0,0,4" />
-        <TextBlock Grid.Row="1" Text="Combine um ou mais filtros (campo, comparador e valor) para encontrar exatamente as atividades que procura — ex.: Categoria = Manutenção E Ano = 2026 E Quantidade &gt; 1. Todos os filtros são combinados com E."
+        <TextBlock Grid.Row="1" Text="Combine um ou mais filtros (campo, comparador e valor) para encontrar exatamente as atividades que procura — ex.: Categoria = Manutenção E Ano = 2026 E Quantidade &gt; 1. Os filtros combinam-se com E; filtros com &quot;=&quot; no mesmo campo são alternativas e combinam-se com OU (ex.: Categoria = A + Categoria = B)."
                    TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,14" />
 
         <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,0,10">

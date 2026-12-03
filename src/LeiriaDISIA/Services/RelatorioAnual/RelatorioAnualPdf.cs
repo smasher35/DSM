@@ -51,6 +51,7 @@ public static partial class RelatorioAnualPdf
     private const string SecDisia = "anual-disia";
     private const string SecSiga = "anual-siga";
     private const string SecLogistica = "anual-logistica";
+    private const string SecComparacao = "anual-comparacao";
     private const string SecConclusoes = "anual-conclusoes";
     private const string SecNotas = "anual-notas";
 
@@ -60,7 +61,9 @@ public static partial class RelatorioAnualPdf
     {
         var lista = new List<string> { SecSumario, SecIntervencoes, SecAgrupamentos, SecTipologia, SecEscolas, SecPedidos, SecEquipamento };
         if (!d.ApenasEscolas) lista.Add(SecDisia);
-        lista.AddRange(new[] { SecSiga, SecLogistica, SecConclusoes });
+        lista.AddRange(new[] { SecSiga, SecLogistica });
+        if (d.AnoAnterior != null) lista.Add(SecComparacao);
+        lista.Add(SecConclusoes);
         return lista;
     }
 
@@ -120,6 +123,11 @@ public static partial class RelatorioAnualPdf
                     col.Item().PageBreak();
                     ComporLogistica(col, d);
                     col.Item().PageBreak();
+                    if (d.AnoAnterior != null)
+                    {
+                        ComporComparacao(col, d);
+                        col.Item().PageBreak();
+                    }
                     ComporConclusoes(col, d);
                     ComporNotas(col, d);
                 });
@@ -311,6 +319,7 @@ public static partial class RelatorioAnualPdf
         Item("Atividades da DISIA", SecDisia, "Trabalho realizado para além das intervenções nas escolas");
         Item("Gestão da Plataforma SIGA", SecSiga, "Suporte técnico e funcional à plataforma");
         Item("Logística e Território", SecLogistica, "Deslocações, dias no terreno e distâncias percorridas");
+        Item($"Comparação com {d.Ano - 1}", SecComparacao, "Evolução dos principais indicadores face ao ano anterior");
         Item("Conclusões e Perspetivas", SecConclusoes, "Balanço do ano e propostas para o próximo");
     }
 
@@ -326,7 +335,7 @@ public static partial class RelatorioAnualPdf
     internal static string Dias(double v) => v < 0.95 ? "menos de 1 dia" : Math.Abs(v - 1) < 0.05 ? "1 dia" : $"{N(v, 1)} dias";
 
     /// <summary>Abertura de capítulo: número grande, título, linha de cor e texto de introdução.</summary>
-    private static void AberturaCapitulo(ColumnDescriptor col, string seccao, int numero, string titulo, string introducao)
+    internal static void AberturaCapitulo(ColumnDescriptor col, string seccao, int numero, string titulo, string introducao)
     {
         col.Item().Section(seccao).Row(row =>
         {

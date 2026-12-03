@@ -74,7 +74,7 @@ public class FiltroPesquisa<T>
 /// <summary>
 /// Motor de pesquisa avançada partilhado pelos itens 2.1 (Equipamento) e 3.1 (Atividades DISIA) do
 /// módulo Relatórios: permite construir uma lista de filtros — campo, comparador (com suporte a
-/// "&lt;", "&gt;", "=", etc., não só igualdade) e valor — combinados com E lógico, sobre uma lista
+/// "&lt;", "&gt;", "=", etc., não só igualdade) e valor — combinados com E/OU (ver AplicarPorLinhas), sobre uma lista
 /// de registos já carregada em memória.
 ///
 /// A avaliação é feita em memória (LINQ-to-Objects), não traduzida para SQL: tal como já acontece
@@ -97,36 +97,100 @@ public static class PesquisaAvancadaService
         [TipoDadoCampoPesquisa.Booleano] = new[] { "=" },
     };
 
-    /// <summary>Aplica todos os filtros completos (ver <see cref="FiltroPesquisa{T}.EstaCompleto"/>)
-    /// a uma lista já carregada, combinando-os com E lógico. Filtros incompletos são ignorados. Sem
-    /// nenhum filtro completo, devolve a lista completa (sem filtrar) — a janela chamadora é
-    /// responsável por decidir se isso é ou não aceitável (ver "não deixar imprimir se não houver
-    /// resultados", item 1.1 — aplica-se aqui de forma equivalente).</summary>
-    public static List<T> Aplicar<T>(IEnumerable<T> registos, IEnumerable<FiltroPesquisa<T>> filtros)
+    /// <summary>Aplica uma lista simples de filtros, em que cada filtro é uma linha própria (caso
+    /// da pesquisa de Atividades DISIA). Ver <see cref="AplicarPorLinhas{T}"/> para a regra de
+    /// combinação E/OU. Filtros incompletos são ignorados; sem nenhum filtro completo devolve a
+    /// lista completa.</summary>
+    public static List<T> Aplicar<T>(IEnumerable<T> registos, IEnumerable<FiltroPesquisa<T>> filtros) =>
+        AplicarPorLinhas(registos, filtros.Select(f => (IReadOnlyList<FiltroPesquisa<T>>)new[] { f }).ToList());
+
+    /// <summary>
+    /// Aplica linhas de filtro, cada uma com uma ou mais condições que têm de se verificar todas
+    /// (ex.: "Tipo = Computador de Secretária" E "Tipo de Disco = SSD").
+    ///
+    /// Regra de combinação entre linhas: linhas cuja condição principal (a última da linha, a mais
+    /// específica) usa "=" sobre o mesmo campo são alternativas e combinam-se com OU — um
+    /// equipamento só tem um tipo de disco, por isso "Tipo de Disco = SSD" E "Tipo de Disco = NVMe"
+    /// nunca devolveria nada; o que se pretende é SSD OU NVMe. Os restantes grupos combinam-se com
+    /// E (ex.: (SSD OU NVMe) E Memória (GB) &gt;= 8). Comparadores que não sejam "=" (≠, &gt;, &lt;,
+    /// contém…) ficam sempre em E, para permitir intervalos (&gt; 8 E &lt; 32) e exclusões.
+    /// </summary>
+    public static List<T> AplicarPorLinhas<T>(IEnumerable<T> registos, IReadOnlyList<IReadOnlyList<FiltroPesquisa<T>>> linhas)
     {
-        var filtrosCompletos = filtros.Where(f => f.EstaCompleto).ToList();
+        var grupos = AgruparLinhas(linhas);
         var resultado = registos;
 
-        foreach (var filtro in filtrosCompletos)
+        foreach (var grupo in grupos)
         {
-            var campo = filtro.Campo!;
-            var comparador = filtro.Comparador!;
-            var valor = filtro.Valor!;
-            resultado = resultado.Where(r => Corresponde(campo.ObterValor(r), campo.Tipo, comparador, valor));
+            var alternativas = grupo;
+            resultado = resultado.Where(r => alternativas.Any(linha => linha.All(f =>
+                Corresponde(f.Campo!.ObterValor(r), f.Campo.Tipo, f.Comparador!, f.Valor!))));
         }
 
         return resultado.ToList();
     }
 
+    /// <summary>Agrupa as linhas completas segundo a regra descrita em
+    /// <see cref="AplicarPorLinhas{T}"/>, mantendo a ordem em que o utilizador as escreveu.</summary>
+    private static List<List<List<FiltroPesquisa<T>>>> AgruparLinhas<T>(IEnumerable<IReadOnlyList<FiltroPesquisa<T>>> linhas)
+    {
+        var grupos = new List<List<List<FiltroPesquisa<T>>>>();
+        var porChave = new Dictionary<string, List<List<FiltroPesquisa<T>>>>();
+
+        foreach (var linha in linhas)
+        {
+            var completos = linha.Where(f => f.EstaCompleto).ToList();
+            if (completos.Count == 0) continue;
+
+            var principal = completos[^1];
+            if (principal.Comparador == "=")
+            {
+                var chave = principal.Campo!.Chave;
+                if (porChave.TryGetValue(chave, out var existente))
+                {
+                    existente.Add(completos);
+                    continue;
+                }
+                var novoGrupo = new List<List<FiltroPesquisa<T>>> { completos };
+                porChave[chave] = novoGrupo;
+                grupos.Add(novoGrupo);
+            }
+            else
+            {
+                grupos.Add(new List<List<FiltroPesquisa<T>>> { completos });
+            }
+        }
+
+        return grupos;
+    }
+
     /// <summary>Descrição legível dos filtros completos aplicados (ex.: "Tipo de Disco = SSD E
     /// Memória (GB) &gt; 8"), para mostrar no topo do relatório gerado — para quem o lê mais tarde
     /// saber exatamente que critério originou a lista, sem ter de adivinhar.</summary>
-    public static string Descrever<T>(IEnumerable<FiltroPesquisa<T>> filtros)
+    public static string Descrever<T>(IEnumerable<FiltroPesquisa<T>> filtros) =>
+        DescreverPorLinhas(filtros.Select(f => (IReadOnlyList<FiltroPesquisa<T>>)new[] { f }).ToList());
+
+    /// <summary>Como <see cref="Descrever{T}"/>, mas para linhas com várias condições, mostrando
+    /// também as alternativas combinadas com OU (ex.: "(Tipo = \"Computador de Secretária\" E Tipo
+    /// de Disco = \"SSD\")  OU  (… = \"NVMe\")").</summary>
+    public static string DescreverPorLinhas<T>(IReadOnlyList<IReadOnlyList<FiltroPesquisa<T>>> linhas)
     {
-        var partes = filtros.Where(f => f.EstaCompleto)
-            .Select(f => $"{f.Campo!.Rotulo} {f.Comparador} \"{f.Valor}\"");
-        var texto = string.Join("  E  ", partes);
-        return string.IsNullOrWhiteSpace(texto) ? "(sem filtros — todos os registos)" : texto;
+        static string Condicao(FiltroPesquisa<T> f) => $"{f.Campo!.Rotulo} {f.Comparador} \"{f.Valor}\"";
+
+        var grupos = AgruparLinhas(linhas);
+        var partes = grupos.Select(grupo =>
+        {
+            var alternativas = grupo.Select(linha =>
+            {
+                var texto = string.Join(" E ", linha.Select(Condicao));
+                return grupo.Count > 1 && linha.Count > 1 ? $"({texto})" : texto;
+            }).ToList();
+            var juntas = string.Join("  OU  ", alternativas);
+            return grupo.Count > 1 && grupos.Count > 1 ? $"[{juntas}]" : juntas;
+        });
+
+        var resultado = string.Join("  E  ", partes);
+        return string.IsNullOrWhiteSpace(resultado) ? "(sem filtros — todos os registos)" : resultado;
     }
 
     private static bool Corresponde(string? valorReal, TipoDadoCampoPesquisa tipo, string comparador, string valorPesquisa)
@@ -326,7 +390,13 @@ public static class PesquisaAvancadaService
         // configurado valores sugeridos para esta característica (Administração → Dados Fixos →
         // Tipos de Equipamento → (grupo) → "Gerir Valores desta Característica"), esses valores
         // também aparecem como "sub-subtipo" na pesquisa avançada, tal como os campos fixos acima.
-        var caracteristicas = db.CaracteristicasEquipamento.Where(c => c.Ativo).OrderBy(c => c.Nome).ToList();
+        // As características "embutidas" (ex.: Tipo de Disco, Processador) ficam de fora: o valor é
+        // guardado no campo próprio do equipamento e já está disponível acima como campo fixo
+        // (ex.: "Tipo de Disco"). Antes apareciam também como "Tipo de Disco (característica
+        // adicional)", que nunca encontrava nada — ver GruposCaracteristicasEquipamento.EhEmbutida.
+        var caracteristicas = db.CaracteristicasEquipamento.Where(c => c.Ativo).OrderBy(c => c.Nome).ToList()
+            .Where(c => !GruposCaracteristicasEquipamento.EhEmbutida(c.GrupoCaracteristicas, c.Nome))
+            .ToList();
         if (caracteristicas.Count > 0)
         {
             var valoresPorChave = db.EquipamentoCaracteristicaValores

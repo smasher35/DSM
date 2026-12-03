@@ -97,6 +97,13 @@ public static partial class RelatorioAnualPdf
             "Este capítulo caracteriza o parque em uso, a sua idade e os sistemas operativos instalados, e resume o " +
             "equipamento novo entregue e as reparações efetuadas ao longo do ano.");
 
+        if (d.InventarioEmCurso)
+            Destaque(col, "Inventário em curso",
+                "O parque informático das escolas ainda não está totalmente inventariado. O registo de cada equipamento " +
+                "está a ser feito progressivamente, à medida que se realizam as intervenções nas escolas. Os números deste " +
+                "capítulo refletem apenas o equipamento já registado e irão aumentar à medida que o inventário avança.",
+                "#B45309", "#FFFBEB");
+
         Kpis(col,
             (N(e.TotalParque), "Equipamentos em uso", $"{N(e.PorTipo.Count)} tipos de equipamento", Azul),
             (N(e.Computadores), "Computadores", e.Computadores > 0 ? $"{Pct(e.Computadores, e.TotalParque)} do parque" : "", AzulMedio),
@@ -439,7 +446,9 @@ public static partial class RelatorioAnualPdf
             fortes.Add($"Reparação interna de equipamento, com devolução às escolas em {N(e.TempoMedioReparacaoDias.Value, 1)} dias, em média.");
         if (di.ComPedidoOrigem > 0)
             fortes.Add("Rastreabilidade completa entre pedidos, intervenções, equipamento e plataforma SIGA.");
-        fortes.Add("Inventário do parque informático atualizado e centralizado, com classificação automática de obsolescência.");
+        fortes.Add(d.InventarioEmCurso
+            ? "Inventário do parque informático centralizado e em construção a cada intervenção, com classificação automática de obsolescência."
+            : "Inventário do parque informático atualizado e centralizado, com classificação automática de obsolescência.");
         Lista(col, fortes, Verde, "Pontos fortes");
 
 
@@ -475,6 +484,8 @@ public static partial class RelatorioAnualPdf
             propostas.Add("Programa plurianual de renovação do parque, priorizado pela classificação de obsolescência da aplicação.");
         if (recorrentes > 0)
             propostas.Add("Visitas de manutenção preventiva às escolas com mais ocorrências, antes do arranque do ano letivo.");
+        if (d.InventarioEmCurso)
+            propostas.Add("Concluir o inventário do parque informático de todas as escolas, para uma caracterização completa e um planeamento de renovação rigoroso.");
         propostas.Add("Antecipar para julho e agosto a preparação de equipamento e salas, aliviando o pico de setembro.");
         if (d.Siga.Meses.Count < Math.Min(12, MesesConsiderados(d)))
             propostas.Add("Registo mensal sistemático dos indicadores da plataforma SIGA, para uma série anual completa.");
@@ -503,6 +514,9 @@ public static partial class RelatorioAnualPdf
             "Pedidos: tempo de conclusão medido entre a data do pedido e a data de conclusão, sem contar o tempo em que o pedido esteve \"Em Espera\".",
             "Equipamento: o parque em uso exclui o equipamento abatido; a idade é calculada pelo ano de aquisição registado.",
             "Deslocações: cada combinação escola + dia conta como uma deslocação; os quilómetros são uma estimativa (ida e volta à sede).",
+            d.AnoAnterior != null
+                ? $"Comparação com {d.Ano - 1}: valores recalculados a partir dos registos da aplicação, com as mesmas regras; sem comparação dos indicadores do parque (estado atual)."
+                : $"Comparação anual: o capítulo de comparação aparece automaticamente a partir do ano em que existam registos do ano anterior.",
             d.UltimoMesComDados is > 0 and < 12
                 ? $"Ano em curso: as médias mensais consideram os meses de janeiro a {MesesNome[d.UltimoMesComDados - 1]}."
                 : "As médias mensais consideram os 12 meses do ano."

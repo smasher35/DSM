@@ -25,6 +25,18 @@ public class RelatorioAnualDados
     /// a essas atividades na capa, no sumário e nas conclusões. Os restantes capítulos são iguais.</summary>
     public bool ApenasEscolas { get; set; }
 
+    /// <summary>Mostra, no capítulo do parque informático (e nas referências ao inventário no
+    /// sumário e nas conclusões), um aviso bem visível de que o inventário ainda não está completo
+    /// — está a ser feito à medida que se realizam as intervenções nas escolas. Escolhido na janela
+    /// Relatórios (ligado por omissão enquanto o inventário estiver em curso).</summary>
+    public bool InventarioEmCurso { get; set; } = true;
+
+    /// <summary>Os mesmos números para o ano anterior, calculados a partir dos registos da
+    /// aplicação (ver RelatorioAnualColetor) — dão origem ao capítulo "Comparação com o Ano
+    /// Anterior". Null quando não há intervenções registadas nesse ano (ex.: o primeiro ano de
+    /// utilização da aplicação): o capítulo não aparece.</summary>
+    public RelatorioAnualDados? AnoAnterior { get; set; }
+
     /// <summary>Último mês do ano com dados (para o ano em curso, evita tratar como "zero" os meses
     /// que ainda não aconteceram — ex.: médias mensais e comparações).</summary>
     public int UltimoMesComDados { get; set; } = 12;
