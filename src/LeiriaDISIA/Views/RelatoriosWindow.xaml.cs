@@ -353,17 +353,27 @@ public partial class RelatoriosWindow : Window
     /// escolhido (Services/RelatorioAnual/RelatorioAnualColetor) e compõe o documento com análises,
     /// gráficos, conclusões e propostas (Services/RelatorioAnual/RelatorioAnualPdf). Usa os mesmos
     /// dados do autor/divisão/contactos do relatório mensal.</summary>
-    private void GerarAnualPdf_Click(object sender, RoutedEventArgs e)
+    private void GerarAnualPdf_Click(object sender, RoutedEventArgs e) => GerarRelatorioAnualPdf(apenasEscolas: false);
+
+    /// <summary>Versão do Relatório Anual só com o trabalho nas escolas (sem o capítulo das
+    /// Atividades da DISIA), para enviar à Divisão de Educação.</summary>
+    private void GerarAnualEscolasPdf_Click(object sender, RoutedEventArgs e) => GerarRelatorioAnualPdf(apenasEscolas: true);
+
+    private void GerarRelatorioAnualPdf(bool apenasEscolas)
     {
         if (CmbAno.SelectedItem is not int ano) return;
 
-        GerarPdf($"Relatorio_Anual_Atividades_DISIA_{ano}.pdf", caminho =>
+        var nomeFicheiro = apenasEscolas
+            ? $"Relatorio_Anual_Apoio_Escolas_{ano}.pdf"
+            : $"Relatorio_Anual_Atividades_DISIA_{ano}.pdf";
+        GerarPdf(nomeFicheiro, caminho =>
         {
             System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
             try
             {
                 var dados = new LeiriaDISIA.Services.RelatorioAnual.RelatorioAnualColetor(App.Db)
                     .Recolher(ano, TxtAutor.Text, TxtDivisao.Text, TxtTelefone.Text, TxtEmail.Text);
+                dados.ApenasEscolas = apenasEscolas;
                 LeiriaDISIA.Services.RelatorioAnual.RelatorioAnualPdf.Gerar(dados, AppAssets.LogoMunicipio, AppAssets.LogoDisia, caminho);
             }
             finally

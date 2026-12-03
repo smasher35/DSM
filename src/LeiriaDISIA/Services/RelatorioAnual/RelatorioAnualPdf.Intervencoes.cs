@@ -34,7 +34,7 @@ public static partial class RelatorioAnualPdf
         var cobertura = d.Escolas.TotalAtivas > 0 ? 100.0 * d.Escolas.Intervencionadas / d.Escolas.TotalAtivas : 0;
         var p = d.Pedidos;
 
-        AberturaCapitulo(col, SecSumario, 1, "Sumário Executivo",
+        AberturaCapitulo(col, SecSumario, NumeroCapitulo(d, SecSumario), "Sumário Executivo",
             $"Uma visão de conjunto do ano de {d.Ano}: os grandes números, a forma como o trabalho se distribuiu e os " +
             "resultados que mais se destacam. Os capítulos seguintes detalham cada uma destas áreas.");
 
@@ -46,7 +46,7 @@ public static partial class RelatorioAnualPdf
                       $"({Pct(p.Concluidos, p.Recebidos)})" +
                       (p.TempoMedianoDias != null ? $", com um tempo mediano de conclusão de {Dias(p.TempoMedianoDias.Value)}" : "") + ". ";
         var complementos = new List<string>();
-        if (d.AtividadesDisia.Total > 0) complementos.Add($"{N(d.AtividadesDisia.Total)} atividades da DISIA");
+        if (!d.ApenasEscolas && d.AtividadesDisia.Total > 0) complementos.Add($"{N(d.AtividadesDisia.Total)} atividades da DISIA");
         if (d.Siga.TotalOperacoes > 0) complementos.Add($"{N(d.Siga.TotalOperacoes)} operações de gestão na plataforma SIGA");
         if (d.Equipamento.NovosEntregues > 0) complementos.Add($"a entrega de {N(d.Equipamento.NovosEntregues)} equipamentos novos");
         if (d.Equipamento.Recolhas > 0) complementos.Add($"{N(d.Equipamento.Recolhas)} equipamentos recolhidos para reparação");
@@ -61,7 +61,9 @@ public static partial class RelatorioAnualPdf
             (p.TempoMedianoDias != null ? N(p.TempoMedianoDias.Value, 1) : "—", "Dias (mediana) por pedido",
                 p.PercentagemAte7Dias != null ? $"{N(p.PercentagemAte7Dias.Value)}% resolvidos até 7 dias" : "", Verde));
         Kpis(col,
-            (N(d.AtividadesDisia.Total), "Atividades DISIA", $"{N(d.AtividadesDisia.PorCategoria.Count)} áreas de atividade", Roxo),
+            d.ApenasEscolas
+                ? (N(d.Logistica.DiasComIntervencoes), "Dias de trabalho nas escolas", $"{N(d.Logistica.Deslocacoes)} deslocações", Roxo)
+                : (N(d.AtividadesDisia.Total), "Atividades DISIA", $"{N(d.AtividadesDisia.PorCategoria.Count)} áreas de atividade", Roxo),
             (N(d.Equipamento.NovosEntregues), "Equipamentos novos entregues",
                 d.Equipamento.EscolasComEquipamentoNovo > 1 ? $"em {N(d.Equipamento.EscolasComEquipamentoNovo)} escolas" : "instalados e registados", AzulMedio),
             (N(d.Equipamento.Recolhas), "Recolhas para reparação",
@@ -142,7 +144,7 @@ public static partial class RelatorioAnualPdf
     private static void ComporIntervencoes(ColumnDescriptor col, RelatorioAnualDados d)
     {
         var di = d.Intervencoes;
-        AberturaCapitulo(col, SecIntervencoes, 2, "Intervenções nas Escolas",
+        AberturaCapitulo(col, SecIntervencoes, NumeroCapitulo(d, SecIntervencoes), "Intervenções nas Escolas",
             "As intervenções são o núcleo do trabalho de apoio às escolas: cada deslocação para resolver um problema, " +
             "instalar ou configurar equipamento, ou dar suporte aos utilizadores. Este capítulo analisa como se " +
             "distribuíram ao longo do ano e pela semana, que parte da rede escolar abrangeram e como foram concluídas.");
@@ -186,7 +188,9 @@ public static partial class RelatorioAnualPdf
             texto += $"O mês mais calmo foi {MesesNome[iMin]}, com {N(vMin)} intervenções. ";
         if (meses >= 8)
             texto += $"Os meses de férias letivas (julho e agosto) somaram apenas {N(ferias)} intervenções ({Pct(ferias, di.Total)}), " +
-                     "período habitualmente aproveitado para trabalho interno, preparação de equipamento e atividades da DISIA. ";
+                     (d.ApenasEscolas
+                         ? "período habitualmente aproveitado para a preparação de equipamento e das salas para o novo ano letivo. "
+                         : "período habitualmente aproveitado para trabalho interno, preparação de equipamento e atividades da DISIA. ");
         if (meses == 12)
             texto += $"No conjunto, o primeiro semestre reuniu {N(primeiroSemestre)} intervenções e o segundo {N(segundoSemestre)}.";
         Paragrafo(col, texto);
@@ -318,7 +322,7 @@ public static partial class RelatorioAnualPdf
 
     private static void ComporAgrupamentos(ColumnDescriptor col, RelatorioAnualDados d)
     {
-        AberturaCapitulo(col, SecAgrupamentos, 3, "Análise por Agrupamento",
+        AberturaCapitulo(col, SecAgrupamentos, NumeroCapitulo(d, SecAgrupamentos), "Análise por Agrupamento",
             "A rede escolar do concelho está organizada em agrupamentos de escolas. Analisar o apoio prestado a cada " +
             "um permite perceber onde se concentrou o esforço, que parte das escolas de cada agrupamento foi apoiada e " +
             "em que meses a procura foi maior.");
@@ -421,7 +425,7 @@ public static partial class RelatorioAnualPdf
 
     private static void ComporTipologia(ColumnDescriptor col, RelatorioAnualDados d)
     {
-        AberturaCapitulo(col, SecTipologia, 4, "Tipologia das Intervenções",
+        AberturaCapitulo(col, SecTipologia, NumeroCapitulo(d, SecTipologia), "Tipologia das Intervenções",
             "Cada intervenção é classificada pelas áreas técnicas envolvidas — hardware, redes e comunicações, " +
             "software, VPN e audiovisual, entre outras. Como uma mesma deslocação pode resolver problemas de várias " +
             "áreas, o total por área pode ser superior ao número de intervenções.");
@@ -515,7 +519,7 @@ public static partial class RelatorioAnualPdf
 
     private static void ComporEscolas(ColumnDescriptor col, RelatorioAnualDados d)
     {
-        AberturaCapitulo(col, SecEscolas, 5, "Escolas com Maior Necessidade de Apoio",
+        AberturaCapitulo(col, SecEscolas, NumeroCapitulo(d, SecEscolas), "Escolas com Maior Necessidade de Apoio",
             "Identificar as escolas que mais solicitaram apoio ajuda a perceber onde estão os problemas recorrentes — " +
             "equipamento envelhecido, infraestrutura de rede, ou maior número de salas e utilizadores — e a definir " +
             "prioridades de investimento.");

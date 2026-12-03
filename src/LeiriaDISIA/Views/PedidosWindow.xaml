@@ -104,7 +104,10 @@
                     <StackPanel>
                         <TextBlock Text="📅" FontSize="20" Margin="0,0,0,4" />
                         <TextBlock x:Name="TxtCardMediaMes" Text="—" Style="{StaticResource KpiValueStyle}" />
-                        <TextBlock Text="Tempo Médio Conclusão (Mês)" Style="{StaticResource KpiLabelStyle}" />
+                        <TextBlock x:Name="TxtCardMediaMesRotulo" Text="Tempo Médio Conclusão (Mês)" Style="{StaticResource KpiLabelStyle}" />
+                        <!-- Explicação quando ainda não há dados (ex.: início do mês) — ver AtualizarCartoesResumo. -->
+                        <TextBlock x:Name="TxtCardMediaMesNota" FontSize="10" Foreground="#94A3B8" TextWrapping="Wrap"
+                                   Margin="0,2,0,0" Visibility="Collapsed" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0"
@@ -112,7 +115,7 @@
                     <StackPanel>
                         <TextBlock Text="📆" FontSize="20" Margin="0,0,0,4" />
                         <TextBlock x:Name="TxtCardMediaMesAnterior" Text="—" Style="{StaticResource KpiValueStyle}" />
-                        <TextBlock Text="Tempo Médio Conclusão (Mês Anterior)" Style="{StaticResource KpiLabelStyle}" />
+                        <TextBlock x:Name="TxtCardMediaMesAnteriorRotulo" Text="Tempo Médio Conclusão (Mês Anterior)" Style="{StaticResource KpiLabelStyle}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource CardStyle}">

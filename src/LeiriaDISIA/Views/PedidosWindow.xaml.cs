@@ -85,8 +85,28 @@ public partial class PedidosWindow : Window
         TxtCardMediaAno.Text = FormatarMediaDias(concluidosEsteAno);
 
         var pedidosDesteMes = _todos.Where(p =>
-            p.Estado == EstadoPedido.Concluido && p.DataPedido.Year == hoje.Year && p.DataPedido.Month == hoje.Month);
+            p.Estado == EstadoPedido.Concluido && p.DataPedido.Year == hoje.Year && p.DataPedido.Month == hoje.Month).ToList();
         TxtCardMediaMes.Text = FormatarMediaDias(pedidosDesteMes);
+
+        // Nome do mês nos rótulos, e uma explicação quando o cartão do mês ainda não tem dados: no
+        // início do mês (ou num mês calmo) é normal não haver pedidos FEITOS este mês já concluídos,
+        // e o "—" sozinho parecia um erro.
+        var cultura = new System.Globalization.CultureInfo("pt-PT");
+        string NomeMes(DateTime d) { var n = d.ToString("MMMM", cultura); return char.ToUpper(n[0]) + n[1..]; }
+        TxtCardMediaMesRotulo.Text = $"Tempo Médio Conclusão ({NomeMes(hoje)})";
+        TxtCardMediaMesAnteriorRotulo.Text = $"Tempo Médio Conclusão ({NomeMes(hoje.AddMonths(-1))})";
+        if (pedidosDesteMes.Count == 0)
+        {
+            var feitosEsteMes = _todos.Count(p => p.DataPedido.Year == hoje.Year && p.DataPedido.Month == hoje.Month);
+            TxtCardMediaMesNota.Text = feitosEsteMes == 0
+                ? $"Ainda não há pedidos feitos em {NomeMes(hoje).ToLower(cultura)}."
+                : $"{feitosEsteMes} pedido(s) deste mês, nenhum concluído ainda.";
+            TxtCardMediaMesNota.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            TxtCardMediaMesNota.Visibility = Visibility.Collapsed;
+        }
 
         // Cartão de comparação (a pedido) — mesmo cálculo do mês corrente (agrupa por DATA DO
         // PEDIDO, não de conclusão — ver comentário acima), mas para o mês imediatamente anterior.

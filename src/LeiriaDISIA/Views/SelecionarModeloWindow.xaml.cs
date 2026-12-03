@@ -39,7 +39,8 @@ public partial class SelecionarModeloWindow : Window
                 (m.Modelo != null && m.Modelo.Contains(termo, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
 
-        ListaModelos.ItemsSource = resultado;
+        // Ordem alfabética pelo nome que aparece na lista (a pedido).
+        ListaModelos.ItemsSource = resultado.OrderBy(m => m.RotuloExibicao, ModeloEquipamento.OrdemAlfabetica).ToList();
         TxtSemModelos.Visibility = _todos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

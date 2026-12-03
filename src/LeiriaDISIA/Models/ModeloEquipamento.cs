@@ -51,6 +51,12 @@ public class ModeloEquipamento
     /// usa o Nome quando preenchido, ou Marca + Modelo como alternativa. Não é gravado na base de
     /// dados.</summary>
     [NotMapped]
+    /// <summary>Ordenação alfabética das listas de modelos (Modelos de Equipamento e Selecionar
+    /// Modelo): pelo texto que aparece na lista (<see cref="RotuloExibicao"/>), sem distinguir
+    /// maiúsculas e com as regras do português (acentos).</summary>
+    public static readonly IComparer<string> OrdemAlfabetica =
+        StringComparer.Create(new System.Globalization.CultureInfo("pt-PT"), ignoreCase: true);
+
     public string RotuloExibicao => !string.IsNullOrWhiteSpace(Nome) ? Nome! : $"{Marca} {Modelo}".Trim();
 
     /// <summary>Cor do texto na lista de modelos — mais esbatida para um modelo desativado, para

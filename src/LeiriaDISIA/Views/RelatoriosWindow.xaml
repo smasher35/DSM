@@ -203,6 +203,12 @@
                                     <Button Content="Resumo Anual (.docx)" Style="{StaticResource ReportButton}"
                                             Click="GerarAnual_Click" Padding="8,6"
                                             HorizontalAlignment="Stretch" />
+                                    <!-- Versão só com o trabalho nas escolas (sem Atividades da DISIA), para
+                                         enviar à Divisão de Educação — ver RelatorioAnualDados.ApenasEscolas. -->
+                                    <Button Content="🏫 Relatório Anual — Escolas (PDF)" Style="{StaticResource ReportButton}"
+                                            Click="GerarAnualEscolasPdf_Click" Padding="8,8" Margin="0,6,0,0"
+                                            HorizontalAlignment="Stretch"
+                                            ToolTip="Igual ao Relatório Anual, mas só com o trabalho nas escolas (sem as Atividades da DISIA) — para enviar à Divisão de Educação" />
                                 </StackPanel>
 
                             </Grid>

@@ -13,7 +13,7 @@ public static partial class RelatorioAnualPdf
     private static void ComporPedidos(ColumnDescriptor col, RelatorioAnualDados d)
     {
         var p = d.Pedidos;
-        AberturaCapitulo(col, SecPedidos, 6, "Pedidos de Intervenção",
+        AberturaCapitulo(col, SecPedidos, NumeroCapitulo(d, SecPedidos), "Pedidos de Intervenção",
             "Os pedidos de intervenção registam cada solicitação das escolas, desde o momento em que chega até à sua " +
             "conclusão. São a melhor medida da capacidade de resposta: quantos pedidos chegaram, quantos foram " +
             "resolvidos e em quanto tempo.");
@@ -92,7 +92,7 @@ public static partial class RelatorioAnualPdf
     private static void ComporEquipamento(ColumnDescriptor col, RelatorioAnualDados d)
     {
         var e = d.Equipamento;
-        AberturaCapitulo(col, SecEquipamento, 7, "Parque Informático e Equipamento",
+        AberturaCapitulo(col, SecEquipamento, NumeroCapitulo(d, SecEquipamento), "Parque Informático e Equipamento",
             "O inventário do equipamento informático das escolas é a base para planear a manutenção e a renovação. " +
             "Este capítulo caracteriza o parque em uso, a sua idade e os sistemas operativos instalados, e resume o " +
             "equipamento novo entregue e as reparações efetuadas ao longo do ano.");
@@ -256,7 +256,7 @@ public static partial class RelatorioAnualPdf
     private static void ComporAtividadesDisia(ColumnDescriptor col, RelatorioAnualDados d)
     {
         var a = d.AtividadesDisia;
-        AberturaCapitulo(col, SecDisia, 8, "Atividades da DISIA",
+        AberturaCapitulo(col, SecDisia, NumeroCapitulo(d, SecDisia), "Atividades da DISIA",
             "Para além das intervenções nas escolas, a DISIA assegura um conjunto alargado de tarefas de suporte: " +
             "redes e comunicações, preparação e formatação de equipamento, apoio a utilizadores, videovigilância, " +
             "pareceres técnicos, documentação e desenvolvimento de aplicações, entre outras.");
@@ -314,7 +314,7 @@ public static partial class RelatorioAnualPdf
     private static void ComporSiga(ColumnDescriptor col, RelatorioAnualDados d)
     {
         var s = d.Siga;
-        AberturaCapitulo(col, SecSiga, 9, "Gestão da Plataforma SIGA",
+        AberturaCapitulo(col, SecSiga, NumeroCapitulo(d, SecSiga), "Gestão da Plataforma SIGA",
             "A plataforma SIGA (Sistema Integrado de Gestão e Aprendizagem) é utilizada pelas escolas do 1.º Ciclo e " +
             "jardins de infância do concelho e liga o Município, as Juntas de Freguesia, os agrupamentos, as escolas, " +
             "os fornecedores e as famílias. A DISIA assegura o seu suporte técnico e funcional.");
@@ -342,7 +342,7 @@ public static partial class RelatorioAnualPdf
                 ("Palavras-passe", Roxo, s.Meses.Select(m => m.Passwords).ToList()),
                 ("Novos utilizadores", AzulMedio, s.Meses.Select(m => m.Utilizadores).ToList()),
             }));
-            Legenda(c, "Figura 19 — Operações de gestão na plataforma SIGA, por mês e tipo.");
+            Legenda(c, $"Figura {(d.ApenasEscolas ? 17 : 19)} — Operações de gestão na plataforma SIGA, por mês e tipo.");
         });
 
         var tipos = new List<(string Nome, int Valor)>
@@ -370,7 +370,7 @@ public static partial class RelatorioAnualPdf
     private static void ComporLogistica(ColumnDescriptor col, RelatorioAnualDados d)
     {
         var l = d.Logistica;
-        AberturaCapitulo(col, SecLogistica, 10, "Logística e Território",
+        AberturaCapitulo(col, SecLogistica, NumeroCapitulo(d, SecLogistica), "Logística e Território",
             "O apoio às escolas implica deslocações constantes por todo o concelho, cuja rede escolar se estende por " +
             "zonas urbanas e rurais. Este capítulo dá uma ideia da dimensão do trabalho no terreno.");
 
@@ -411,7 +411,7 @@ public static partial class RelatorioAnualPdf
         var di = d.Intervencoes;
         var e = d.Equipamento;
         var p = d.Pedidos;
-        AberturaCapitulo(col, SecConclusoes, 11, "Conclusões e Perspetivas",
+        AberturaCapitulo(col, SecConclusoes, NumeroCapitulo(d, SecConclusoes), "Conclusões e Perspetivas",
             $"Um balanço do ano de {d.Ano}, os principais desafios identificados e as propostas que decorrem da análise " +
             "dos dados apresentados neste relatório.");
 
@@ -420,7 +420,7 @@ public static partial class RelatorioAnualPdf
             $"O ano de {d.Ano} fica marcado por um apoio próximo e contínuo à rede escolar do concelho: {N(di.Total)} intervenções em " +
             $"{N(d.Escolas.Intervencionadas)} estabelecimentos ({N(cobertura)}% da rede), " +
             (p.Recebidos > 0 ? $"{N(p.Recebidos)} pedidos acompanhados com {Pct(p.Concluidos, p.Recebidos)} já concluídos, " : "") +
-            $"{N(d.AtividadesDisia.Total)} atividades de suporte e a gestão diária da plataforma SIGA. " +
+            (d.ApenasEscolas ? "e " : $"{N(d.AtividadesDisia.Total)} atividades de suporte e ") + "a gestão diária da plataforma SIGA. " +
             (di.TotalAnoAnterior == null
                 ? "A concentração de toda a informação na aplicação DSM permitiu, pela primeira vez, medir com rigor o volume, a "
                 : "A concentração de toda a informação na aplicação DSM permite medir com rigor o volume, a ") +

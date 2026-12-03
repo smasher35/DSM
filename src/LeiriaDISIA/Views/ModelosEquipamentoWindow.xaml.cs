@@ -92,7 +92,12 @@ public partial class ModelosEquipamentoWindow : Window
                 (m.Modelo != null && m.Modelo.Contains(termo, StringComparison.OrdinalIgnoreCase)));
         }
 
-        ListaModelos.ItemsSource = resultado.ToList();
+        // Ordem alfabética pelo nome que aparece na lista (a pedido) — antes ordenava por Tipo e
+        // pelo campo Nome, deixando fora de ordem os modelos sem Nome (mostrados como "Marca Modelo").
+        ListaModelos.ItemsSource = resultado
+            .OrderBy(m => m.RotuloExibicao, ModeloEquipamento.OrdemAlfabetica)
+            .ThenBy(m => m.Tipo, ModeloEquipamento.OrdemAlfabetica)
+            .ToList();
     }
 
     private void Filtro_Changed(object sender, RoutedEventArgs e) => AplicarFiltro();

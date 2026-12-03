@@ -20,6 +20,11 @@ public class RelatorioAnualDados
     public string Email { get; set; } = "";
     public DateTime DataGeracao { get; set; } = DateTime.Now;
 
+    /// <summary>Versão "Escolas" do relatório (para enviar à Divisão de Educação): só o trabalho
+    /// realizado nas e para as escolas — sem o capítulo das Atividades da DISIA nem as referências
+    /// a essas atividades na capa, no sumário e nas conclusões. Os restantes capítulos são iguais.</summary>
+    public bool ApenasEscolas { get; set; }
+
     /// <summary>Último mês do ano com dados (para o ano em curso, evita tratar como "zero" os meses
     /// que ainda não aconteceram — ex.: médias mensais e comparações).</summary>
     public int UltimoMesComDados { get; set; } = 12;

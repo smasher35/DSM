@@ -54,6 +54,18 @@ public static partial class RelatorioAnualPdf
     private const string SecConclusoes = "anual-conclusoes";
     private const string SecNotas = "anual-notas";
 
+    /// <summary>Capítulos incluídos, pela ordem do documento — a versão "Escolas" não tem o das
+    /// Atividades da DISIA. O número de cada capítulo (abertura e índice) vem desta lista.</summary>
+    private static List<string> Capitulos(RelatorioAnualDados d)
+    {
+        var lista = new List<string> { SecSumario, SecIntervencoes, SecAgrupamentos, SecTipologia, SecEscolas, SecPedidos, SecEquipamento };
+        if (!d.ApenasEscolas) lista.Add(SecDisia);
+        lista.AddRange(new[] { SecSiga, SecLogistica, SecConclusoes });
+        return lista;
+    }
+
+    private static int NumeroCapitulo(RelatorioAnualDados d, string seccao) => Capitulos(d).IndexOf(seccao) + 1;
+
     public static void Gerar(RelatorioAnualDados dados, byte[] logoMunicipio, byte[] logoDisia, string caminhoDestino) =>
         Compor(dados, logoMunicipio, logoDisia).GeneratePdf(caminhoDestino);
 
@@ -99,8 +111,11 @@ public static partial class RelatorioAnualPdf
                     col.Item().PageBreak();
                     ComporEquipamento(col, d);
                     col.Item().PageBreak();
-                    ComporAtividadesDisia(col, d);
-                    col.Item().PageBreak();
+                    if (!d.ApenasEscolas)
+                    {
+                        ComporAtividadesDisia(col, d);
+                        col.Item().PageBreak();
+                    }
                     ComporSiga(col, d);
                     col.Item().PageBreak();
                     ComporLogistica(col, d);
@@ -154,8 +169,9 @@ public static partial class RelatorioAnualPdf
                 col.Item().PaddingTop(26).Text("Relatório Anual").FontSize(40).Bold().FontColor(Colors.White);
                 col.Item().Text("de Atividades").FontSize(40).FontColor("#9FD3F0");
                 col.Item().PaddingTop(4).Text(d.Ano.ToString()).FontSize(92).Bold().FontColor(Turquesa).LineHeight(1.0f);
-                col.Item().PaddingTop(6).Width(320).Text("Gestão informática da rede escolar municipal — intervenções, equipamento, " +
-                        "pedidos, plataforma SIGA e atividades da DISIA.")
+                col.Item().PaddingTop(6).Width(320).Text(d.ApenasEscolas
+                        ? "Apoio informático às escolas e jardins de infância do concelho — intervenções, pedidos, equipamento e plataforma SIGA."
+                        : "Gestão informática da rede escolar municipal — intervenções, equipamento, pedidos, plataforma SIGA e atividades da DISIA.")
                     .FontSize(11).FontColor("#C9DCEB").LineHeight(1.4f);
             });
 
@@ -175,7 +191,10 @@ public static partial class RelatorioAnualPdf
                     Numero(N(d.Intervencoes.Total), "intervenções nas escolas", Azul);
                     Numero(N(d.Escolas.Intervencionadas), "escolas e JI apoiados", TurquesaEscuro);
                     Numero(N(d.Pedidos.Recebidos), "pedidos de intervenção", Laranja);
-                    Numero(N(d.AtividadesDisia.Total), "atividades DISIA", Roxo);
+                    if (d.ApenasEscolas)
+                        Numero(N(d.Logistica.DiasComIntervencoes), "dias de trabalho nas escolas", Roxo);
+                    else
+                        Numero(N(d.AtividadesDisia.Total), "atividades DISIA", Roxo);
                 });
                 col.Item().PaddingTop(30).Row(row =>
                 {
@@ -211,7 +230,8 @@ public static partial class RelatorioAnualPdf
             {
                 row.RelativeItem().AlignBottom().Text(t =>
                 {
-                    t.Span("RELATÓRIO ANUAL DE ATIVIDADES ").FontSize(8).Bold().FontColor(Azul).LetterSpacing(0.08f);
+                    t.Span(d.ApenasEscolas ? "RELATÓRIO ANUAL · APOIO ÀS ESCOLAS " : "RELATÓRIO ANUAL DE ATIVIDADES ")
+                        .FontSize(8).Bold().FontColor(Azul).LetterSpacing(0.08f);
                     t.Span(d.Ano.ToString()).FontSize(8).Bold().FontColor(Turquesa).LetterSpacing(0.08f);
                 });
                 row.AutoItem().AlignBottom().PaddingRight(8).Text("Município de Leiria · DISIA").FontSize(7.5f).FontColor(TextoSuave);
@@ -247,8 +267,10 @@ public static partial class RelatorioAnualPdf
         Paragrafo(col,
             $"Este relatório apresenta o trabalho realizado em {d.Ano} na gestão informática da rede escolar do " +
             "concelho de Leiria — o apoio técnico às escolas e jardins de infância, a gestão do parque informático, " +
-            "o acompanhamento dos pedidos de intervenção, a gestão da plataforma SIGA e as restantes atividades " +
-            "desenvolvidas no âmbito da DISIA.");
+            (d.ApenasEscolas
+                ? "o acompanhamento dos pedidos de intervenção e a gestão da plataforma SIGA."
+                : "o acompanhamento dos pedidos de intervenção, a gestão da plataforma SIGA e as restantes atividades " +
+                  "desenvolvidas no âmbito da DISIA."));
         Paragrafo(col,
             "Todos os números, gráficos e análises foram produzidos automaticamente a partir dos registos da " +
             "aplicação DSM (DISIA School Manager), que concentra a informação do dia a dia: cada intervenção, " +
@@ -258,10 +280,10 @@ public static partial class RelatorioAnualPdf
         col.Item().PaddingTop(16).Text("Índice").FontSize(16).Bold().FontColor(Navy);
         col.Item().PaddingTop(8);
 
-        var numero = 0;
         void Item(string titulo, string seccao, string descricao)
         {
-            numero++;
+            var numero = NumeroCapitulo(d, seccao);
+            if (numero == 0) return; // capítulo não incluído nesta versão
             col.Item().SectionLink(seccao).PaddingBottom(7).Row(row =>
             {
                 row.ConstantItem(30).Text(numero.ToString("00")).FontSize(13).Bold().FontColor(Turquesa);
