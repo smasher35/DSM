@@ -110,7 +110,11 @@
                                          lado): quando o título da 1ª imagem era mais comprido, o 2º botão "deslizava"
                                          para a direita e o bloco ficava desalinhado. -->
                                     <StackPanel Margin="0,0,0,0">
-                                        <StackPanel Margin="0,0,0,10">
+                                        <!-- v16.18: a imagem dos Pedidos SIGA deixou de entrar no relatório mensal: foi
+                                             substituída por um resumo gerado a partir do módulo de Pedidos (pedidos
+                                             recebidos pela plataforma, estado e pedidos por resolver). Campo escondido,
+                                             sem apagar código nem a coluna da base de dados. -->
+                                        <StackPanel Margin="0,0,0,10" Visibility="Collapsed">
                                             <TextBlock Text="Imagem: Pedidos SIGA" FontSize="11" FontWeight="SemiBold" />
                                             <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
                                                 <Button Content="🖼️ Anexar Imagem..." Style="{StaticResource AdminButtonOrange}" HorizontalAlignment="Left" Click="AnexarImagemPedidosSiga_Click" />

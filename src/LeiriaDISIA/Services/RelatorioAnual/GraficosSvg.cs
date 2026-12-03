@@ -14,7 +14,7 @@ namespace LeiriaDISIA.Services.RelatorioAnual;
 /// vírgula, o que partia as coordenadas (ver RelatorioMensalPdfService.Capa.cs). Os números que
 /// aparecem como TEXTO para o leitor usam a cultura pt-PT (<see cref="N"/>).
 /// </summary>
-internal static class GraficosSvg
+internal static partial class GraficosSvg
 {
     /// <summary>Tipo de letra dos textos dentro dos gráficos. O motor de SVG do QuestPDF NÃO aceita
     /// listas ("Segoe UI, Arial, sans-serif") — com uma lista cai sempre numa letra serifada —, por
@@ -85,7 +85,8 @@ internal static class GraficosSvg
     /// </summary>
     public static string Colunas(double largura, double altura, IReadOnlyList<string> rotulos, IReadOnlyList<int> valores,
         string cor, string corDestaque, bool mostrarMedia = true, int? limiteMedia = null, string rotuloMedia = "Média",
-        IReadOnlyList<int>? serieComparacao = null, string? rotuloComparacao = null)
+        IReadOnlyList<int>? serieComparacao = null, string? rotuloComparacao = null, int? indiceDestaque = null,
+        bool rotuloMediaAEsquerda = false)
     {
         var sb = Inicio(largura, altura);
         const double margemEsq = 30, margemDir = 8, margemTopo = 16, margemBase = 22;
@@ -98,7 +99,7 @@ internal static class GraficosSvg
 
         var slot = largUtil / n;
         var larguraColuna = Math.Min(34, slot * 0.62);
-        var indiceMaior = valores.Count == 0 ? -1 : valores.ToList().IndexOf(valores.Max());
+        var indiceMaior = indiceDestaque ?? (valores.Count == 0 ? -1 : valores.ToList().IndexOf(valores.Max()));
 
         for (var i = 0; i < valores.Count; i++)
         {
@@ -130,7 +131,10 @@ internal static class GraficosSvg
             {
                 var y = yBase - (yBase - margemTopo) * media / max;
                 LinhaTracejada(sb, margemEsq, largura - margemDir, y, "#F59E0B", 1.2);
-                Texto(sb, largura - margemDir - 2, y - 4, $"{rotuloMedia}: {N(media, 1)}", 7, "#B45309", "end", negrito: true);
+                if (rotuloMediaAEsquerda)
+                    Texto(sb, margemEsq + 4, margemTopo - 6, $"— {rotuloMedia}: {N(media, 1)}", 7, "#B45309", "start", negrito: true);
+                else
+                    Texto(sb, largura - margemDir - 2, y - 4, $"{rotuloMedia}: {N(media, 1)}", 7, "#B45309", "end", negrito: true);
             }
         }
 

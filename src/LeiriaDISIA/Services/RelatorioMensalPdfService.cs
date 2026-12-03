@@ -48,11 +48,38 @@ public partial class RelatorioService
         return ultimoDia < DateTime.Today ? ultimoDia : null;
     }
 
+    /// <summary>Gera o Relatório Mensal de Atividades em PDF com o novo modelo (v16.17 — ver
+    /// <see cref="LeiriaDISIA.Services.RelatorioMensal.RelatorioMensalPdf"/>): mesma identidade visual
+    /// do Relatório Anual, mapa do concelho por freguesia, calendário do mês, comparação com o mês
+    /// anterior, pedidos, equipamento, SIGA, atividades DISIA, acumulado do ano (retrospetiva em
+    /// dezembro), reflexão crítica e o Dashboard (recriado no último dia do mês) em anexo.
+    /// O modelo anterior continua em <see cref="ComposeDocumentoMensal"/> (usado só pelo método Word).</summary>
     public void GerarRelatorioMensalPdf(string caminhoDestino, int ano, int mes,
         string autor, string divisao, string telefone, string email)
     {
-        var documento = ComposeDocumentoMensal(ano, mes, autor, divisao, telefone, email);
-        documento.GeneratePdf(caminhoDestino);
+        var dados = new LeiriaDISIA.Services.RelatorioMensal.RelatorioMensalColetor(_db)
+            .Recolher(ano, mes, autor, divisao, telefone, email);
+
+        // Dashboard tal como estava no último dia do mês (anexo). Se a captura falhar, o
+        // relatório é gerado na mesma, sem o anexo.
+        try
+        {
+            var seccoes = DashboardSnapshotService.CapturarSeccoes(dataReferencia: DataReferenciaDoMes(ano, mes));
+            if (seccoes != null)
+            {
+                dados.DashKpis = seccoes.Kpis;
+                dados.DashGauges = seccoes.Gauges;
+                dados.DashPorMes = seccoes.ChartPorMes;
+                dados.DashCategoriaAno = seccoes.ChartPorCategoriaAno;
+                dados.DashCategoriaMes = seccoes.ChartPorCategoriaMes;
+            }
+        }
+        catch
+        {
+            // anexo opcional
+        }
+
+        LeiriaDISIA.Services.RelatorioMensal.RelatorioMensalPdf.Gerar(dados, AppAssets.LogoMunicipio, AppAssets.LogoDisia, caminhoDestino);
     }
 
     /// <summary>2.4: gera o relatório mensal em Word (.docx) com EXATAMENTE a mesma estrutura,

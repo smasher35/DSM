@@ -1799,6 +1799,16 @@ public partial class RelatorioService
 
     /// <param name="idsFiltrados">Quando indicado, restringe o relatório apenas a estes pedidos —
     /// ver nota em <see cref="GerarListaEquipamento"/>.</param>
+    /// <summary>Guia de Visitas às Escolas (relatório do módulo Pedidos, v16.19): os pedidos visíveis
+    /// na grelha, agrupados por escola, com roteiro e mapa numerado, morada e ligação ao Google Maps,
+    /// contactos, infraestrutura, equipamento a levar, última intervenção e lista de verificação dos
+    /// pedidos com espaço para notas. Ver <see cref="LeiriaDISIA.Services.RelatorioPedidos.GuiaVisitasPdf"/>.</summary>
+    public void GerarGuiaVisitasPedidos(string caminhoDestino, IReadOnlyList<int> idsPedidos, string autor = "", string divisao = "")
+    {
+        var dados = new LeiriaDISIA.Services.RelatorioPedidos.GuiaVisitasColetor(_db).Recolher(idsPedidos, autor, divisao);
+        LeiriaDISIA.Services.RelatorioPedidos.GuiaVisitasPdf.Gerar(dados, AppAssets.LogoDisia, caminhoDestino);
+    }
+
     public void GerarListaPedidosIntervencao(string caminhoDestino, IReadOnlyCollection<int>? idsFiltrados = null)
     {
         var query = _db.PedidosIntervencao.Include(p => p.Escola).AsQueryable();
@@ -1980,7 +1990,21 @@ public partial class RelatorioService
     /// Inclui ainda a distribuição por estado dos pedidos do mês, a lista dos pedidos concluídos no
     /// mês e a lista dos pedidos feitos no mês que ainda estão por resolver.
     /// </summary>
-    public void GerarRelatorioPedidosMes(string caminhoDestino, int ano, int mes)
+    /// <summary>Relatório mensal do módulo de Pedidos (v16.18): novo modelo com capa, fluxo do mês em
+    /// cascata, nota sobre concluídos vs recebidos, tempos de resposta, evolução no ano, origem dos
+    /// pedidos e listas de concluídos e em aberto — ver
+    /// <see cref="LeiriaDISIA.Services.RelatorioPedidos.RelatorioPedidosPdf"/>. O modelo anterior
+    /// mantém-se em <see cref="GerarRelatorioPedidosMesSimples"/>.</summary>
+    public void GerarRelatorioPedidosMes(string caminhoDestino, int ano, int mes,
+        string autor = "", string divisao = "", string telefone = "", string email = "")
+    {
+        var dados = new LeiriaDISIA.Services.RelatorioPedidos.RelatorioPedidosColetor(_db)
+            .Recolher(ano, mes, autor, divisao, telefone, email);
+        LeiriaDISIA.Services.RelatorioPedidos.RelatorioPedidosPdf.Gerar(dados, AppAssets.LogoMunicipio, AppAssets.LogoDisia, caminhoDestino);
+    }
+
+    /// <summary>Modelo anterior (lista simples) do relatório mensal de Pedidos — sem utilização atual.</summary>
+    public void GerarRelatorioPedidosMesSimples(string caminhoDestino, int ano, int mes)
     {
         var cultura = new System.Globalization.CultureInfo("pt-PT");
         string NomeMes(DateTime d)

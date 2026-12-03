@@ -187,16 +187,18 @@ public partial class PedidosWindow : Window
 
         var dialog = new SaveFileDialog
         {
-            Title = "Guardar relatório de pedidos de intervenção",
+            Title = "Guardar guia de visitas (pedidos de intervenção)",
             Filter = "Ficheiro PDF (*.pdf)|*.pdf",
-            FileName = $"Lista_Pedidos_Intervencao_{DateTime.Today:yyyyMMdd}.pdf"
+            FileName = $"Guia_Visitas_Pedidos_{DateTime.Today:yyyyMMdd}.pdf"
         };
         if (dialog.ShowDialog() != true) return;
 
         try
         {
             var servico = new LeiriaDISIA.Services.RelatorioService(App.Db);
-            servico.GerarListaPedidosIntervencao(dialog.FileName, _visiveis.Select(p => p.Id).ToList());
+            // v16.19: o relatório do módulo passou a ser o Guia de Visitas (pedidos visíveis, agrupados
+            // por escola, pela ordem da grelha). A lista simples continua em Relatórios → Lista de Pedidos.
+            servico.GerarGuiaVisitasPedidos(dialog.FileName, _visiveis.Select(p => p.Id).ToList());
 
             var abrir = MessageBox.Show("Relatório PDF gerado com sucesso. Deseja abri-lo agora?",
                 "Concluído", MessageBoxButton.YesNo, MessageBoxImage.Information);

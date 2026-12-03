@@ -620,7 +620,8 @@ public partial class RelatoriosWindow : Window
         var (ano, mes) = escolha.Value;
 
         GerarPdf($"Pedidos_Intervencao_{NomesMeses[mes - 1]}_{ano}.pdf",
-            caminho => new RelatorioService(App.Db).GerarRelatorioPedidosMes(caminho, ano, mes));
+            caminho => new RelatorioService(App.Db).GerarRelatorioPedidosMes(caminho, ano, mes,
+                TxtAutor.Text, TxtDivisao.Text, TxtTelefone.Text, TxtEmail.Text));
     }
 
     private void GerarListaAtividadesDisiaAno_Click(object sender, RoutedEventArgs e)
