@@ -1241,6 +1241,26 @@ public partial class EquipamentoEditWindow : Window
             }
         }
 
+        // Estado mudado manualmente para "Abatido" enquanto o equipamento estava recolhido na
+        // DISIA (ex.: sem reparação possível): encerra a recolha pendente, tal como ao registar o
+        // abate em Equipamento Abatido (ver Services/RecolhaEquipamentoService.FecharRecolhasPorAbate)
+        // — sem isto continuava a aparecer como "para devolver à escola".
+        if (estadoFinal == EstadosEquipamento.Abatido && _estadoOriginal != EstadosEquipamento.Abatido)
+        {
+            try
+            {
+                if (LeiriaDISIA.Services.RecolhaEquipamentoService.FecharRecolhasPorAbate(equipamento.Id, DateTime.Today) > 0)
+                    App.Db.SaveChanges();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"O equipamento foi gravado com o estado \"Abatido\", mas não foi possível " +
+                    $"encerrar automaticamente a recolha associada:\n{ex.Message}",
+                    "Erro ao encerrar recolha", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         return true;
     }
 

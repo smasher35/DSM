@@ -56,7 +56,7 @@ public partial class EquipamentoAbatidoWindow : Window
 
     private void Inserir_Click(object sender, RoutedEventArgs e)
     {
-        var janela = new EquipamentoAbatidoEditWindow(null) { Owner = this };
+        var janela = new EquipamentoAbatidoEditWindow((EquipamentoAbatido?)null) { Owner = this };
         janela.ShowDialog();
         if (janela.Sucesso) Recarregar();
     }

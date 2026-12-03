@@ -7,6 +7,63 @@ namespace LeiriaDISIA.Services;
 
 public partial class RelatorioService
 {
+    /// <summary>Totais SIGA do mês (preenchidos no formulário do relatório) como barras do gráfico
+    /// da Figura 5 — inclui as 4 atividades mesmo a 0, para o gráfico ter sempre a mesma forma de
+    /// mês para mês e ser fácil comparar relatórios.</summary>
+    private static List<(string Rotulo, int Valor)> DadosGraficoSiga(RelatorioMensalDados dados) => new()
+    {
+        ("Alteração de Tipificação", dados.TotalAlteracaoTipificacao),
+        ("Correção de Estado de Tickets", dados.TotalEstadoTickets),
+        ("Alteração de Palavras-passe", dados.TotalAlteracaoPasswords),
+        ("Utilizadores Criados", dados.TotalUtilizadoresCriados),
+    };
+
+    /// <summary>Pequeno texto que explica o gráfico das atividades SIGA (Figura 5 no PDF; no DOCX
+    /// acompanha a tabela equivalente): total de operações do mês, atividade mais frequente e o
+    /// seu peso, e o que cada grupo de atividades representa. Partilhado pelo PDF e pelo DOCX
+    /// (ver RelatorioService.GerarRelatorioMensalDocx) para os dois dizerem exatamente o mesmo.</summary>
+    internal static string TextoAtividadesSiga(RelatorioMensalDados dados)
+    {
+        var cultura = new System.Globalization.CultureInfo("pt-PT");
+        var mes = new DateTime(dados.Ano, Math.Clamp(dados.Mes, 1, 12), 1).ToString("MMMM", cultura);
+
+        // Descricao: "a atividade mais frequente foi ..."; Seguida: "..., seguida ...".
+        var itens = new List<(string Descricao, string Seguida, int Valor)>
+        {
+            ("a alteração de tipificação de tickets", "da alteração de tipificação de tickets", dados.TotalAlteracaoTipificacao),
+            ("a correção de estado de tickets", "da correção de estado de tickets", dados.TotalEstadoTickets),
+            ("a alteração de palavras-passe", "da alteração de palavras-passe", dados.TotalAlteracaoPasswords),
+            ("a criação de utilizadores", "da criação de utilizadores", dados.TotalUtilizadoresCriados),
+        };
+        var total = itens.Sum(i => i.Valor);
+        if (total == 0)
+            return $"Não foram registadas operações de gestão na Plataforma SIGA em {mes} de {dados.Ano}.";
+
+        var ordenados = itens.Where(i => i.Valor > 0).OrderByDescending(i => i.Valor).ToList();
+        var principal = ordenados[0];
+        var percentagem = (int)Math.Round(100.0 * principal.Valor / total);
+
+        var texto = total == 1
+            ? $"Em {mes} de {dados.Ano} foi realizada 1 operação de gestão na Plataforma SIGA. "
+            : $"Em {mes} de {dados.Ano} foram realizadas {total} operações de gestão na Plataforma SIGA. ";
+        if (ordenados.Count == 1)
+        {
+            // Uma só atividade no mês: "cerca de 100% do total" não acrescentava nada.
+            texto += $"{(total == 1 ? "Correspondeu" : "Todas corresponderam")} {principal.Seguida.Replace("da ", "à ")}. ";
+        }
+        else
+        {
+            texto += $"A atividade mais frequente foi {principal.Descricao} ({principal.Valor}, cerca de {percentagem}% do total), " +
+                     $"seguida {ordenados[1].Seguida} ({ordenados[1].Valor}). ";
+        }
+
+        texto += "As alterações de tipificação e as correções de estado dizem respeito a tickets do processo " +
+                 "educativo que é necessário reencaminhar para o workflow correto — nomeadamente para as Juntas " +
+                 "de Freguesia — ou reabrir; as alterações de palavras-passe e a criação de utilizadores " +
+                 "correspondem ao apoio direto aos utilizadores da plataforma.";
+        return texto;
+    }
+
     private static void ComposeGestaoSiga(ColumnDescriptor col, RelatorioMensalDados dados,
         int totalIntervencoesAno, int totalIntervencoesHistorico, int pendentesDisia,
         IReadOnlyList<(string Mes, int Total)> porMesAno,
@@ -78,12 +135,20 @@ public partial class RelatorioService
 
         ImagemOuPlaceholder(dados.ImagemPedidosSiga, "Figura 4 — Pedidos existentes na Plataforma SIGA.");
 
-        // A Figura 5 (Workflows) é tipicamente uma captura de ecrã vertical/comprida: partilhando
-        // espaço com a Figura 4 ficava demasiado pequena para ler, e por vezes só a legenda "sobrava"
-        // para a página seguinte, deixando-a quase em branco. Passa agora para uma página própria,
-        // inteira, mantendo a legibilidade.
-        col.Item().PageBreak();
-        ImagemOuPlaceholder(dados.ImagemWorkflowSiga, "Figura 5 — Workflows da Plataforma SIGA.", alturaMaxima: 620);
+        // Figura 5: a antiga captura de ecrã dos Workflows SIGA (imagem comprida, com página própria
+        // e aspeto diferente do resto do relatório) foi substituída por um gráfico gerado a partir
+        // dos totais do mês preenchidos no formulário, com o mesmo estilo dos restantes gráficos,
+        // seguido de um pequeno texto que o explica (ver TextoAtividadesSiga). Bloco indivisível
+        // (ShowEntire): gráfico, legenda e texto ficam sempre na mesma página.
+        col.Item().ShowEntire().Column(figura =>
+        {
+            GraficoBarras(figura, "Atividades de Gestão na Plataforma SIGA", DadosGraficoSiga(dados));
+            figura.Item().PaddingTop(2).PaddingBottom(6).AlignCenter()
+                .Text("Figura 5 — Atividades de gestão na Plataforma SIGA, no mês.")
+                .FontSize(7.5f).Italic().FontColor(Colors.Grey.Darken1);
+            figura.Item().PaddingBottom(8).Text(TextoAtividadesSiga(dados))
+                .FontSize(9.5f).FontColor(Colors.Grey.Darken3).LineHeight(1.25f).Justify();
+        });
 
         col.Item().PageBreak();
 

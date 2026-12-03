@@ -767,6 +767,10 @@ public partial class IntervencaoEditWindow : Window
 
             var equipamento = App.Db.Equipamentos.Find(linha.EquipamentoId);
             if (equipamento != null) equipamento.Estado = EstadosEquipamento.Abatido;
+
+            // Se estava recolhido na DISIA (ex.: sem reparação possível), encerra a recolha
+            // pendente — deixa de aparecer em "Equipamento atualmente recolhido desta escola".
+            RecolhaEquipamentoService.FecharRecolhasPorAbate(linha.EquipamentoId, data);
         }
 
         // Equipamento novo entregue e instalado nesta escola pela primeira vez — ver

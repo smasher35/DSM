@@ -167,7 +167,7 @@
                         <TextBlock Text="Distribuição do Parque de Equipamento" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
                         <TextBlock x:Name="TxtTotalEquipamentoGeral" TextWrapping="Wrap" FontSize="11"
                                    Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10"
-                                   Text="% de cada tipo face ao total de equipamento registado" />
+                                   Text="% de cada tipo face ao total de equipamento em uso (exclui abatidos)" />
                         <UniformGrid Columns="3" Rows="2">
                             <Border Margin="0,0,10,10">
                                 <StackPanel HorizontalAlignment="Center">

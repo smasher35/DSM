@@ -130,6 +130,7 @@ public static class EstadoCores
             LeiriaDISIA.Models.EstadosRecolha.EmReparacao => "#6366F1",    // roxo/azulado
             LeiriaDISIA.Models.EstadosRecolha.AguardaEntrega => "#F59E0B", // laranja
             LeiriaDISIA.Models.EstadosRecolha.Entregue => "#22C55E",       // verde
+            LeiriaDISIA.Models.EstadosRecolha.Abatido => "#6B7280",        // cinzento escuro
             _ => "#9CA3AF"
         };
         return CorPersonalizada(GruposEstadoCor.Recolha, estado ?? string.Empty, corPorOmissao);

@@ -22,6 +22,10 @@ public partial class AtividadeDisiaEditWindow : Window
         /// <summary>False assim que a atividade já estiver fechada — a essa altura já não há
         /// progresso nenhum para acompanhar (ver MarcarPronto_Click).</summary>
         public bool PodeAlterarPronto { get; set; } = true;
+
+        /// <summary>True enquanto a recolha estiver pendente (não entregue nem abatida) — ativa o
+        /// botão "Abater" (ver AbaterEquipamento_Click).</summary>
+        public bool PodeAbater { get; set; }
     }
 
     private readonly AtividadeDisia? _existente;
@@ -121,9 +125,13 @@ public partial class AtividadeDisiaEditWindow : Window
             EquipamentoId = r.EquipamentoId,
             TituloLinha = $"{r.Equipamento?.Tipo} {r.Equipamento?.Marca} {r.Equipamento?.Modelo} — Nº Série {r.Equipamento?.NumeroSerie}".Trim(),
             SubtituloLinha = $"Escola: {r.Equipamento?.Escola?.Nome ?? "—"}  •  Estado do equipamento: {r.Equipamento?.Estado}  •  " +
-                $"Recolhido em {r.DataRecolha:dd/MM/yyyy}  •  Hardware: {ResumoHardware(r.Equipamento)}",
+                $"Recolhido em {r.DataRecolha:dd/MM/yyyy}" +
+                (r.EstaAbatido ? $"  •  Abatido em {r.DataEntrega:dd/MM/yyyy} (não será devolvido)" : "") +
+                $"  •  Hardware: {ResumoHardware(r.Equipamento)}",
             Pronto = r.MarcadoProntoEm != null,
-            PodeAlterarPronto = _estadoOriginal != EstadoIntervencao.Fechada
+            // Equipamento já abatido (ou já devolvido) deixa de ter progresso de reparação a acompanhar.
+            PodeAlterarPronto = _estadoOriginal != EstadoIntervencao.Fechada && !r.EstaEncerrada,
+            PodeAbater = !r.EstaEncerrada
         }).ToList();
 
         // Resumo de progresso ("X de Y prontos") — só útil com mais do que um equipamento; com
@@ -150,6 +158,43 @@ public partial class AtividadeDisiaEditWindow : Window
         App.Db.SaveChanges();
 
         if (_existente != null) CarregarEquipamentoRecolhido(_existente.Id);
+    }
+
+    /// <summary>Abate um equipamento desta atividade que afinal não tem reparação: abre "Registar
+    /// Abate" já preenchido com este equipamento. Ao gravar, o equipamento passa a "Abatido" e a
+    /// respetiva recolha é encerrada com o estado "Abatido" (ver
+    /// Services/RecolhaEquipamentoService.FecharRecolhasPorAbate) — deixa de aparecer como "para
+    /// devolver à escola" e já não passa a "Aguarda Entrega" quando esta atividade for fechada. O
+    /// restante equipamento da atividade continua o seu percurso normal.</summary>
+    private void AbaterEquipamento_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: int equipamentoId }) return;
+
+        var equipamento = App.Db.Equipamentos.Find(equipamentoId);
+        if (equipamento == null) return;
+
+        var janela = new EquipamentoAbatidoEditWindow(equipamento,
+            "Sem reparação possível — abatido a partir da Atividade DISIA de reparação.") { Owner = this };
+        janela.ShowDialog();
+        if (!janela.Sucesso) return;
+
+        // A nota sobre o abate já foi gravada nas Observações desta atividade (ver
+        // FecharRecolhasPorAbate); acrescenta-se também à caixa de texto, para não se perder ao
+        // carregar em "Guardar" (que grava o conteúdo da caixa por cima).
+        if (_existente != null)
+        {
+            var observacoesGravadas = App.Db.AtividadesDisia.AsNoTracking()
+                .Where(a => a.Id == _existente.Id).Select(a => a.Observacoes).FirstOrDefault();
+            var notaNova = observacoesGravadas?.Split('\n').LastOrDefault();
+            if (!string.IsNullOrWhiteSpace(notaNova) && !(TxtObservacoes.Text ?? "").Contains(notaNova))
+            {
+                TxtObservacoes.Text = string.IsNullOrWhiteSpace(TxtObservacoes.Text)
+                    ? notaNova
+                    : $"{TxtObservacoes.Text}\n{notaNova}";
+            }
+
+            CarregarEquipamentoRecolhido(_existente.Id);
+        }
     }
 
     /// <summary>Resumo curto do hardware atual (processador, memória, disco), para se ver de

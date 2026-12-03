@@ -21,7 +21,15 @@ namespace LeiriaDISIA.Services.Rotas;
 /// </summary>
 public class OpenRouteServiceClient : IGeocodingService, IRoutingService
 {
-    private const string BaseUrl = "https://api.openrouteservice.org";
+    // O endereço antigo (api.openrouteservice.org) foi desativado pela HeiGIT a 24/11/2026 e
+    // responde agora "410 Gone" (Deprecated HeiGIT API URL). Os serviços passaram para
+    // api.heigit.org, cada um no seu próprio caminho — mesma chave de API, mesmo cabeçalho
+    // "Authorization", mesmos parâmetros e mesmo formato de resposta:
+    //   /v2/directions/...   → /openrouteservice/v2/directions/...  (ver RoutingBaseUrl)
+    //   /geocode/search      → /pelias/v1/search                    (ver GeocodingBaseUrl)
+    //   /geocode/reverse     → /pelias/v1/reverse
+    private const string RoutingBaseUrl = "https://api.heigit.org/openrouteservice";
+    private const string GeocodingBaseUrl = "https://api.heigit.org/pelias/v1";
 
     // HttpClient é seguro para reutilizar entre pedidos (é isso que evita esgotar sockets) — por
     // isso é estático e criado uma única vez, não um "new HttpClient()" por pedido.
@@ -44,7 +52,7 @@ public class OpenRouteServiceClient : IGeocodingService, IRoutingService
             // As coordenadas usadas são as da própria sede (ver EnderecoSedeMunicipio), como
             // aproximação razoável ao centro da área de atuação da DISIA.
             using var pedido = new HttpRequestMessage(HttpMethod.Get,
-                $"{BaseUrl}/geocode/search?text={Uri.EscapeDataString(moradaCompleta)}&boundary.country=PT&size=1" +
+                $"{GeocodingBaseUrl}/search?text={Uri.EscapeDataString(moradaCompleta)}&boundary.country=PT&size=1" +
                 $"&focus.point.lat={EnderecoSedeMunicipio.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
                 $"&focus.point.lon={EnderecoSedeMunicipio.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
             pedido.Headers.TryAddWithoutValidation("Authorization", ConfiguracaoRotas.ChaveApi);
@@ -83,7 +91,7 @@ public class OpenRouteServiceClient : IGeocodingService, IRoutingService
         try
         {
             using var pedido = new HttpRequestMessage(HttpMethod.Get,
-                $"{BaseUrl}/geocode/reverse?point.lat={coordenada.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
+                $"{GeocodingBaseUrl}/reverse?point.lat={coordenada.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
                 $"&point.lon={coordenada.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
                 "&boundary.country=PT&size=1");
             pedido.Headers.TryAddWithoutValidation("Authorization", ConfiguracaoRotas.ChaveApi);
@@ -151,7 +159,7 @@ public class OpenRouteServiceClient : IGeocodingService, IRoutingService
                 language = "pt"
             };
 
-            using var pedido = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/v2/directions/driving-car");
+            using var pedido = new HttpRequestMessage(HttpMethod.Post, $"{RoutingBaseUrl}/v2/directions/driving-car");
             pedido.Headers.TryAddWithoutValidation("Authorization", ConfiguracaoRotas.ChaveApi);
             pedido.Content = JsonContent.Create(corpo);
 
@@ -342,9 +350,34 @@ public class OpenRouteServiceClient : IGeocodingService, IRoutingService
             401 or 403 => "A chave de API do serviço de rotas é inválida ou expirou. Contacte o administrador da aplicação.",
             404 => "Não foi encontrada nenhuma rota rodoviária para o percurso pedido.",
             429 => "O limite diário/por minuto de pedidos ao serviço de rotas foi atingido. Tente novamente dentro de alguns minutos.",
+            // 410 Gone: o fornecedor desativou o endereço usado (foi o que aconteceu a
+            // api.openrouteservice.org em 24/11/2026) — exige atualizar a aplicação, não é um
+            // problema de rede nem da chave.
+            410 => "O endereço do serviço de rotas foi desativado pelo fornecedor (HeiGIT/OpenRouteService). " +
+                   "É necessário atualizar a aplicação para o novo endereço. Contacte o administrador da aplicação.",
             >= 500 => "O serviço de rotas está temporariamente indisponível. Tente novamente mais tarde.",
-            _ => $"O serviço de rotas devolveu um erro inesperado ({(int)resposta.StatusCode}).{(string.IsNullOrWhiteSpace(corpo) ? "" : $" Detalhe: {corpo}")}"
+            _ => $"O serviço de rotas devolveu um erro inesperado ({(int)resposta.StatusCode}).{DetalheResumido(corpo)}"
         };
+    }
+
+    /// <summary>Resume o corpo de uma resposta de erro para a mensagem ao utilizador: quando o
+    /// serviço devolve uma página HTML (ex.: a página do "410 Gone"), mostrava-se a página inteira,
+    /// com CSS e tudo, numa janela gigante. Fica só o texto, sem etiquetas, e limitado a 300
+    /// carateres.</summary>
+    private static string DetalheResumido(string corpo)
+    {
+        if (string.IsNullOrWhiteSpace(corpo)) return "";
+        var texto = corpo;
+        if (texto.Contains('<'))
+        {
+            texto = System.Text.RegularExpressions.Regex.Replace(texto, "<(style|script)[^>]*>.*?</\\1>", " ",
+                System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            texto = System.Text.RegularExpressions.Regex.Replace(texto, "<[^>]+>", " ");
+            texto = System.Net.WebUtility.HtmlDecode(texto);
+        }
+        texto = System.Text.RegularExpressions.Regex.Replace(texto, "\\s+", " ").Trim();
+        if (texto.Length > 300) texto = texto[..300] + "…";
+        return texto.Length == 0 ? "" : $" Detalhe: {texto}";
     }
 
     private static async Task<string> SafeReadAsync(HttpResponseMessage resposta, CancellationToken ct)

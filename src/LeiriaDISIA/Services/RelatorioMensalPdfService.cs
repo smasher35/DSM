@@ -40,6 +40,14 @@ public partial class RelatorioService
     private const string SecaoPropostas = "toc-propostas";
     private const string SecaoNotaFinal = "toc-notafinal";
 
+    /// <summary>Último dia do mês do relatório, ou null se esse dia ainda não chegou (mês em curso
+    /// → usa-se a data atual).</summary>
+    private static DateTime? DataReferenciaDoMes(int ano, int mes)
+    {
+        var ultimoDia = new DateTime(ano, mes, DateTime.DaysInMonth(ano, mes));
+        return ultimoDia < DateTime.Today ? ultimoDia : null;
+    }
+
     public void GerarRelatorioMensalPdf(string caminhoDestino, int ano, int mes,
         string autor, string divisao, string telefone, string email)
     {
@@ -247,7 +255,11 @@ public partial class RelatorioService
         // Resumo automático "estilo dashboard" (substitui a antiga captura de ecrã do Excel),
         // usando os dados reais da aplicação em vez de uma imagem estática.
         var anoCorrente = ano;
-        var totalIntervencoesHistorico = _db.Intervencoes.Count(i => i.Estado != EstadoIntervencao.Cancelada);
+        // Totais "até ao fim do mês do relatório": intervenções registadas depois disso (ex.: um
+        // relatório de novembro gerado já em dezembro) não contam — coerente com o Dashboard
+        // recriado para o último dia do mês (ver DataReferenciaDoMes).
+        var limiteRelatorio = (DataReferenciaDoMes(ano, mes) ?? DateTime.Today).Date.AddDays(1);
+        var totalIntervencoesHistorico = _db.Intervencoes.Count(i => i.Estado != EstadoIntervencao.Cancelada && i.Data < limiteRelatorio);
 
         // Enquanto a aplicação só tiver intervenções válidas do ano do relatório (o histórico começa
         // este ano), "Ano Corrente" e "Histórico Total" são, por definição, o mesmo universo — mostra-se
@@ -258,13 +270,13 @@ public partial class RelatorioService
         var existemOutrosAnos = _db.Intervencoes.Any(i =>
             i.Ano >= 2000 && i.Ano != anoCorrente && i.Estado != EstadoIntervencao.Cancelada);
         var totalIntervencoesAno = existemOutrosAnos
-            ? _db.Intervencoes.Count(i => i.Ano == anoCorrente && i.Estado != EstadoIntervencao.Cancelada)
+            ? _db.Intervencoes.Count(i => i.Ano == anoCorrente && i.Estado != EstadoIntervencao.Cancelada && i.Data < limiteRelatorio)
             : totalIntervencoesHistorico;
         var pendentesDisia = _db.EquipamentosRecolhidos.Count(r => r.DataEntrega == null);
         var porMesAno = Enumerable.Range(1, 12).Select(m => new
         {
             Mes = NomesMeses[m].Length >= 3 ? NomesMeses[m][..3] : NomesMeses[m],
-            Total = _db.Intervencoes.Count(i => i.Ano == anoCorrente && i.Mes == m && i.Estado != EstadoIntervencao.Cancelada)
+            Total = _db.Intervencoes.Count(i => i.Ano == anoCorrente && i.Mes == m && i.Estado != EstadoIntervencao.Cancelada && i.Data < limiteRelatorio)
         }).ToList();
 
         var mesFormatado = $"{NomesMeses[mes]} de {ano}";
@@ -273,7 +285,11 @@ public partial class RelatorioService
         // agrupamento) em vez de uma única imagem gigante — ver DashboardSnapshotService.CapturarSeccoes
         // — para o relatório poder organizar cada par de gráficos numa linha compacta e forçar a
         // secção "Intervenções por Agrupamento" para uma página própria (ver ComposeGestaoSiga).
-        var dashboardSeccoes = DashboardSnapshotService.CapturarSeccoes();
+        //
+        // O Dashboard é recriado tal como estava no ÚLTIMO DIA do mês do relatório (e não na data
+        // em que o relatório é gerado): um relatório de novembro gerado a 1 de dezembro mostrava o
+        // "mês corrente" (dezembro) vazio. Para o mês ainda em curso usa-se a data atual.
+        var dashboardSeccoes = DashboardSnapshotService.CapturarSeccoes(dataReferencia: DataReferenciaDoMes(ano, mes));
 
         // ---------------------------------------------------------------
         // Composição do documento

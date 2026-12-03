@@ -78,7 +78,7 @@
                                            Foreground="#15803D" VerticalAlignment="Center" />
                             </DockPanel>
                             <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,6"
-                                       Text="Use o selo 'Pronto' para ir acompanhando, equipamento a equipamento, o que já está reparado — é só informativo, não altera o estado da recolha nem da atividade. Ao fechar esta atividade, o equipamento passa automaticamente a 'Aguarda Entrega' e abre-se uma nova Intervenção para o devolver à escola. Use o botão 'Editar Equipamento' para registar diretamente aqui alterações de hardware (ex: troca de disco, memória adicionada) — o resumo é acrescentado às Observações abaixo." />
+                                       Text="Use o selo 'Pronto' para ir acompanhando, equipamento a equipamento, o que já está reparado — é só informativo, não altera o estado da recolha nem da atividade. Ao fechar esta atividade, o equipamento passa automaticamente a 'Aguarda Entrega' e abre-se uma nova Intervenção para o devolver à escola. Use o botão 'Editar Equipamento' para registar diretamente aqui alterações de hardware (ex: troca de disco, memória adicionada) — o resumo é acrescentado às Observações abaixo. Se um equipamento não tiver reparação, use o botão 'Abater': a recolha desse equipamento fica encerrada e ele já não é devolvido à escola." />
 
                             <!-- Cartão que agrega a lista e o estado vazio: mesma área, mesmo
                                  tamanho, quer existam ou não equipamentos — evita o "salto" visual
@@ -107,6 +107,7 @@
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
@@ -139,6 +140,13 @@
                                                             <Button Grid.Column="2" Content="✏️ Editar Equipamento" Tag="{Binding EquipamentoId}"
                                                                     Click="EditarEquipamentoRecolhido_Click" Padding="8,4" VerticalAlignment="Center" Margin="10,0,0,0"
                                                                     ToolTip="Abre o registo deste equipamento para atualizar hardware (ex: disco, memória) ou outros dados" />
+                                                            <!-- Abate de equipamento sem reparação (ver AbaterEquipamento_Click) — só
+                                                                 enquanto a recolha estiver pendente (nem entregue, nem já abatida). -->
+                                                            <Button Grid.Column="3" Content="🗑️ Abater" Tag="{Binding EquipamentoId}"
+                                                                    Click="AbaterEquipamento_Click" IsEnabled="{Binding PodeAbater}"
+                                                                    Padding="8,4" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                                    Foreground="#B91C1C"
+                                                                    ToolTip="Equipamento sem reparação: regista o abate e encerra a recolha — deixa de aparecer para devolver à escola" />
                                                         </Grid>
                                                     </Border>
                                                 </DataTemplate>

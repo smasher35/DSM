@@ -233,6 +233,16 @@ public class EquipamentoRecolhido
 
     public bool EstaEntregue => Estado.Equals(EstadosRecolha.Entregue, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Recolha encerrada porque o equipamento foi abatido enquanto estava na DISIA (não
+    /// tinha reparação) — ver <see cref="Services.RecolhaEquipamentoService.FecharRecolhasPorAbate"/>.
+    /// Nestes casos <see cref="DataEntrega"/> guarda a data do abate (data em que a recolha foi
+    /// encerrada), já que o equipamento nunca chega a ser devolvido à escola.</summary>
+    public bool EstaAbatido => Estado.Equals(EstadosRecolha.Abatido, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Recolha já encerrada — devolvida à escola ou abatida (<see cref="DataEntrega"/>
+    /// preenchida). Mesmo critério usado em toda a aplicação para "já não está pendente".</summary>
+    public bool EstaEncerrada => DataEntrega != null;
+
     /// <summary>Cor do badge de Estado (ver <see cref="EstadoCores.CorEstadoRecolha"/>). Não é
     /// gravada na base de dados.</summary>
     public string CorEstado => EstadoCores.CorEstadoRecolha(Estado);
@@ -249,4 +259,9 @@ public static class EstadosRecolha
     public const string EmReparacao = "Em Reparação";
     public const string AguardaEntrega = "Aguarda Entrega";
     public const string Entregue = "Entregue";
+
+    /// <summary>O equipamento foi abatido enquanto estava recolhido na DISIA (ex.: sem reparação
+    /// possível) — a recolha fica encerrada sem devolução à escola. Ver
+    /// <see cref="Services.RecolhaEquipamentoService.FecharRecolhasPorAbate"/>.</summary>
+    public const string Abatido = "Abatido";
 }

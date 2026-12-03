@@ -133,7 +133,10 @@ public partial class RelatorioService
 
         if (porCategoria.Count > 0)
         {
-            GraficoBarras(col, "Total de Intervenções por Categoria", porCategoria);
+            // Mesma cor por categoria que a Figura 2 e o Dashboard (CategoriaIntervencao.CorHex),
+            // para a mesma categoria nunca aparecer com cores diferentes no mesmo relatório.
+            GraficoBarras(col, "Total de Intervenções por Categoria", porCategoria,
+                porCategoria.Select(c => coresPorCategoria.TryGetValue(c.Item1, out var cor) ? cor : "").ToList());
             col.Item().PaddingTop(2).AlignCenter()
                 .Text("Figura 3 — Total de intervenções por categoria, no mês.")
                 .FontSize(7.5f).Italic().FontColor(Colors.Grey.Darken1);

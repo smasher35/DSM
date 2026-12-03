@@ -160,7 +160,14 @@ public class DashboardService
         return string.Join("     ", pares);
     }
 
-    public DashboardResumo Gerar(int ano)
+    /// <param name="dataReferencia">Opcional: "hoje" para efeitos do Dashboard. Usado pelo Relatório
+    /// Mensal (ver RelatorioService.ComposeDocumentoMensal) para recriar o Dashboard tal como estava
+    /// no ÚLTIMO DIA do mês do relatório — o "mês corrente" passa a ser o mês do relatório e as
+    /// intervenções posteriores a essa data deixam de contar. Sem este parâmetro (ecrã normal da
+    /// aplicação), "hoje" é a data atual. Nota: indicadores que refletem o ESTADO ATUAL (pedidos por
+    /// concluir, equipamento recolhido, parque de equipamento, escolas) não têm histórico guardado e
+    /// mostram sempre a situação atual.</param>
+    public DashboardResumo Gerar(int ano, DateTime? dataReferencia = null)
     {
         var escolasAtivas = _db.Escolas.Where(e => e.Estado != EstadosEscola.Desativada).ToList();
         var jiIntegrados = escolasAtivas.Count(e => IsJardimInfancia(e.Tipo) && e.Integrado);
@@ -168,7 +175,9 @@ public class DashboardService
 
         // Materializa os Tipos uma única vez e reaproveita-se tanto para o total de computadores
         // como para a distribuição por tipo de equipamento (gauges do Dashboard).
-        var todosOsTipos = _db.Equipamentos.Select(e => e.Tipo).ToList();
+        // Só o parque em uso: equipamento abatido já não existe nas escolas e não deve contar
+        // nos totais, nos gauges de distribuição nem no cartão "Equipamento Obsoleto".
+        var todosOsTipos = _db.Equipamentos.Where(e => e.Estado != EstadosEquipamento.Abatido).Select(e => e.Tipo).ToList();
         var totalComputadores = todosOsTipos.Count(IsComputador);
         var totalComputadoresSecretaria = todosOsTipos.Count(t => string.Equals(t, "Computador de Secretária", StringComparison.OrdinalIgnoreCase));
         var totalPortateis = todosOsTipos.Count(t => string.Equals(t, "Portátil", StringComparison.OrdinalIgnoreCase));
@@ -188,7 +197,9 @@ public class DashboardService
         var computadoresRecolhidosPendentes = recolhidosPendentesTipos.Count(IsComputador);
 
         var pendentesDisia = _db.EquipamentosRecolhidos.Count(r => r.DataEntrega == null);
-        var hoje = DateTime.Today;
+        var hoje = (dataReferencia ?? DateTime.Today).Date;
+        var limiteData = hoje.AddDays(1);
+        var comLimite = dataReferencia != null;
 
         // (2.1) Computadores já reparados/prontos mas ainda por entregar à escola.
         var totalComputadoresAguardamEntrega = _db.Equipamentos
@@ -197,11 +208,14 @@ public class DashboardService
 
         // A classificação de obsolescência é uma propriedade calculada em memória (não traduzível
         // para SQL), por isso é preciso materializar a lista antes de a usar no Count().
-        var totalObsoleto = _db.Equipamentos.ToList().Count(e => e.Obsolescencia.Nivel == NivelObsolescencia.Obsoleto);
+        var totalObsoleto = _db.Equipamentos.Where(e => e.Estado != EstadosEquipamento.Abatido).ToList()
+            .Count(e => e.Obsolescencia.Nivel == NivelObsolescencia.Obsoleto);
 
         // Intervenções "Canceladas" não foram efetivamente executadas, pelo que não devem
         // contar para nenhum dos totais/estatísticas de intervenções do dashboard.
         var intervencoesValidas = _db.Intervencoes.Where(i => i.Estado != EstadoIntervencao.Cancelada);
+        if (comLimite)
+            intervencoesValidas = intervencoesValidas.Where(i => i.Data < limiteData);
 
         // Enquanto só existirem intervenções válidas do ano do dashboard (o histórico começa este
         // ano), "Ano Corrente" e "Total Histórico" são o mesmo universo — mostra-se o mesmo valor nos
@@ -327,7 +341,8 @@ public class DashboardService
         foreach (var cat in categorias)
         {
             var total = _db.IntervencaoCategorias.Count(ic =>
-                ic.CategoriaIntervencaoId == cat.Id && ic.Intervencao!.Estado != EstadoIntervencao.Cancelada);
+                ic.CategoriaIntervencaoId == cat.Id && ic.Intervencao!.Estado != EstadoIntervencao.Cancelada &&
+                (!comLimite || ic.Intervencao.Data < limiteData));
             resumo.IntervencoesPorCategoria.Add((cat.Nome, total, cat.CorHex));
         }
 
@@ -409,7 +424,8 @@ public class DashboardService
 
         PreencherCategoriaPorAgrupamento(
             resumo.IntervencoesPorAgrupamentoAnoCorrente,
-            _db.IntervencaoCategorias.Where(ic => ic.Intervencao!.Estado != EstadoIntervencao.Cancelada && ic.Intervencao.Data.Year == ano),
+            _db.IntervencaoCategorias.Where(ic => ic.Intervencao!.Estado != EstadoIntervencao.Cancelada && ic.Intervencao.Data.Year == ano &&
+                (!comLimite || ic.Intervencao.Data < limiteData)),
             resumo.AgrupamentosAbreviaturasAno, out var legendaAno, resumo.IntervencoesPorCategoriaEAgrupamentoAno);
         resumo.LegendaAgrupamentosAno = legendaAno;
 

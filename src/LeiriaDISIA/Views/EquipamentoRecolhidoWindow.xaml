@@ -13,7 +13,7 @@
                 <Button Content="🏠 Menu Principal" Style="{StaticResource MenuPrincipalButton}" Click="MenuPrincipal_Click" Margin="0,0,10,0" />
                 <Button x:Name="BtnInserir" Content="➕ Registar Recolha" Style="{StaticResource PrimaryButton}" Click="Inserir_Click" Margin="0,0,10,0" />
                 <Button Content="📄 Relatório do Módulo" Style="{StaticResource ReportButton}" Click="Relatorio_Click" Margin="0,0,20,0" />
-                <CheckBox x:Name="ChkHistorico" Content="Mostrar histórico (já entregues)" VerticalAlignment="Center"
+                <CheckBox x:Name="ChkHistorico" Content="Mostrar histórico (já entregues/abatidos)" VerticalAlignment="Center"
                           Checked="ChkHistorico_Changed" Unchecked="ChkHistorico_Changed" Margin="0,0,20,0" />
                 <TextBox x:Name="TxtPesquisa" Style="{StaticResource SearchTextBox}" Width="260" TextChanged="Filtro_TextChanged"
                          ToolTip="Pesquisar por nº série, escola ou estado" />

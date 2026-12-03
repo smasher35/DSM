@@ -197,14 +197,15 @@ public partial class RelatorioService
 
         if (dadosSiga.ImagemPedidosSiga is { Length: > 0 })
             AdicionarImagemCentrada(mainPart, body, dadosSiga.ImagemPedidosSiga, "Figura 1 — Pedidos existentes na Plataforma SIGA.");
-        if (dadosSiga.ImagemWorkflowSiga is { Length: > 0 })
-        {
-            // A Figura 2 (Workflows) é tipicamente uma captura vertical/comprida — tal como no PDF
-            // (ver RelatorioMensalPdfService.Siga.cs), passa a ter página própria em vez de
-            // partilhar espaço com a Figura 1, para não ficar pequena e ilegível.
-            AdicionarImagemCentrada(mainPart, body, dadosSiga.ImagemWorkflowSiga, "Figura 2 — Workflows da Plataforma SIGA.",
-                paginaPropria: true);
-        }
+
+        // A antiga imagem dos Workflows SIGA foi substituída, tal como no PDF (gráfico da Figura 5,
+        // ver RelatorioMensalPdfService.Siga.cs), pelos totais do mês e por um pequeno texto que os
+        // explica — aqui em tabela, como as restantes secções deste documento.
+        Titulo("Atividades de Gestão na Plataforma SIGA", 2);
+        body.AppendChild(CriarTabela(new[] { "Atividade", "Total" },
+            DadosGraficoSiga(dadosSiga).Select(d => new[] { d.Rotulo, d.Valor.ToString() })
+                .Append(new[] { "TOTAL", DadosGraficoSiga(dadosSiga).Sum(d => d.Valor).ToString() })));
+        Paragrafo(TextoAtividadesSiga(dadosSiga));
 
         body.AppendChild(new Paragraph(new Break { Type = BreakValues.Page }));
 
@@ -886,7 +887,28 @@ public partial class RelatorioService
     /// imagens), com uma cor diferente por barra a partir de <see cref="PaletaGraficos"/> — usado
     /// por todos os relatórios "Resumo" para dar uma leitura visual profissional e imediata dos
     /// dados, complementando a tabela detalhada que normalmente se segue.</summary>
-    private static void GraficoBarras(ColumnDescriptor col, string titulo, IReadOnlyList<(string Rotulo, int Valor)> dados)
+    /// <param name="cores">Opcional: uma cor por barra (ex.: a cor própria de cada categoria, ver
+    /// <see cref="CoresCategoriasIntervencao"/>), para cada categoria aparecer SEMPRE com a mesma
+    /// cor em todos os gráficos dos relatórios e no Dashboard. Sem cores, usa
+    /// <see cref="PaletaGraficos"/> pela ordem das barras.</param>
+    /// <summary>Cor de cada categoria de intervenção, tal como definida na aplicação
+    /// (CategoriaIntervencao.CorHex — a mesma do Dashboard e do gráfico "Tipos de Intervenção por
+    /// Agrupamento"), pela ordem dos nomes indicados.</summary>
+    private List<string> CoresCategoriasIntervencao(IEnumerable<string> nomes)
+    {
+        var cores = _db.CategoriasIntervencao.ToDictionary(c => c.Nome, c => c.CorHex, StringComparer.OrdinalIgnoreCase);
+        return nomes.Select(n => cores.GetValueOrDefault(n) ?? "").ToList();
+    }
+
+    /// <summary>Idem, para as categorias das Atividades DISIA (CategoriaDisia.CorHex).</summary>
+    private List<string> CoresCategoriasDisia(IEnumerable<string> nomes)
+    {
+        var cores = _db.CategoriasDisia.ToDictionary(c => c.Nome, c => c.CorHex, StringComparer.OrdinalIgnoreCase);
+        return nomes.Select(n => cores.GetValueOrDefault(n) ?? "").ToList();
+    }
+
+    private static void GraficoBarras(ColumnDescriptor col, string titulo, IReadOnlyList<(string Rotulo, int Valor)> dados,
+        IReadOnlyList<string>? cores = null)
     {
         if (dados.Count == 0) return;
 
@@ -899,7 +921,9 @@ public partial class RelatorioService
             for (var i = 0; i < dados.Count; i++)
             {
                 var (rotulo, valor) = dados[i];
-                var cor = PaletaGraficos[i % PaletaGraficos.Length];
+                var cor = cores != null && i < cores.Count && !string.IsNullOrWhiteSpace(cores[i])
+                    ? cores[i]
+                    : PaletaGraficos[i % PaletaGraficos.Length];
                 var alturaBarra = Math.Max(2, alturaMaxima * valor / (float)maiorValor);
 
                 row.RelativeItem().PaddingHorizontal(4).Column(barCol =>
@@ -1427,7 +1451,8 @@ public partial class RelatorioService
                 if (porCategoriaResumo.Count > 0)
                 {
                     GraficoBarras(col, "Resumo por Tipo de Intervenção (excl. Canceladas)",
-                        porCategoriaResumo.Select(c => (c.Categoria, c.Total)).ToList());
+                        porCategoriaResumo.Select(c => (c.Categoria, c.Total)).ToList(),
+                        CoresCategoriasIntervencao(porCategoriaResumo.Select(c => c.Categoria)));
                 }
 
                 col.Item().PaddingTop(porCategoriaResumo.Count > 0 ? 4 : 0).PaddingBottom(4)
@@ -1623,7 +1648,8 @@ public partial class RelatorioService
                 return;
             }
 
-            GraficoBarras(col, "Intervenções por Categoria", porCategoria.Select(c => (c.Categoria, c.Total)).ToList());
+            GraficoBarras(col, "Intervenções por Categoria", porCategoria.Select(c => (c.Categoria, c.Total)).ToList(),
+                CoresCategoriasIntervencao(porCategoria.Select(c => c.Categoria)));
 
             col.Item().PaddingTop(6).Table(table =>
             {
@@ -2291,7 +2317,8 @@ public partial class RelatorioService
                 return;
             }
 
-            GraficoBarras(col, "Serviços Prestados por Categoria", porCategoria.Select(c => (c.Categoria, c.Servicos)).ToList());
+            GraficoBarras(col, "Serviços Prestados por Categoria", porCategoria.Select(c => (c.Categoria, c.Servicos)).ToList(),
+                CoresCategoriasDisia(porCategoria.Select(c => c.Categoria)));
 
             col.Item().PaddingTop(6).Table(table =>
             {
@@ -2686,7 +2713,11 @@ public partial class RelatorioService
         if (idsFiltrados != null) query = query.Where(r => idsFiltrados.Contains(r.Id));
         var recolhidos = query.OrderByDescending(r => r.DataRecolha).ToList();
 
-        var pendentes = recolhidos.Count(r => !r.EstaEntregue);
+        // "Ainda fora da escola" = recolhas por encerrar; uma recolha abatida (equipamento sem
+        // reparação, ver RecolhaEquipamentoService.FecharRecolhasPorAbate) já não está pendente,
+        // mas também não foi entregue — conta à parte.
+        var pendentes = recolhidos.Count(r => !r.EstaEncerrada);
+        var abatidas = recolhidos.Count(r => r.EstaAbatido);
         var branco = Colors.White;
         var corFundoAlternado = Colors.Grey.Lighten5;
 
@@ -2694,7 +2725,8 @@ public partial class RelatorioService
         {
             (recolhidos.Count.ToString(), "Total de Recolhas", Colors.Blue.Darken2),
             (pendentes.ToString(), "Ainda Fora da Escola", Colors.Orange.Darken2),
-            ((recolhidos.Count - pendentes).ToString(), "Já Entregues", Colors.Green.Darken2),
+            ((recolhidos.Count - pendentes - abatidas).ToString(), "Já Entregues", Colors.Green.Darken2),
+            (abatidas.ToString(), "Abatidos (Sem Reparação)", Colors.Grey.Darken2),
         };
 
         GerarDocumentoPadrao(caminhoDestino, "Lista de Equipamento Recolhido",
@@ -2739,9 +2771,10 @@ public partial class RelatorioService
                     table.Cell().Element(Cell).Text(r.Equipamento?.NumeroSerie ?? "—").FontSize(7.5f);
                     table.Cell().Element(Cell).Text(r.Equipamento?.Escola?.Nome ?? "—").FontSize(7.5f);
                     table.Cell().Element(Cell).AlignCenter().Text(r.DiasEmRecolha.ToString()).FontSize(7)
-                        .FontColor(r.EstaEntregue ? Colors.Grey.Darken1 : Colors.Orange.Darken2);
+                        .FontColor(r.EstaEncerrada ? Colors.Grey.Darken1 : Colors.Orange.Darken2);
                     table.Cell().Element(Cell).AlignCenter().Text(r.Estado).FontSize(7).Bold()
-                        .FontColor(r.EstaEntregue ? Colors.Green.Darken2 : Colors.Orange.Darken2);
+                        .FontColor(r.EstaAbatido ? Colors.Grey.Darken2
+                            : r.EstaEntregue ? Colors.Green.Darken2 : Colors.Orange.Darken2);
                     table.Cell().Element(Cell).Text(r.DataEntrega?.ToString("dd-MM-yyyy") ?? "—").FontSize(7);
                 }
             });

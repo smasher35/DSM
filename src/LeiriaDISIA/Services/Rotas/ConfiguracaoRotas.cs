@@ -6,7 +6,8 @@ namespace LeiriaDISIA.Services.Rotas;
 /// A chave NUNCA é guardada no código-fonte nem na base de dados: é lida da variável de ambiente
 /// <see cref="NomeVariavelAmbiente"/>, definida uma única vez em cada computador onde a aplicação
 /// corre (Definições do Sistema → Variáveis de Ambiente, ou <c>setx DISIA_ORS_API_KEY "chave" /M</c>
-/// numa consola de administrador). Obtém-se uma chave gratuita em https://openrouteservice.org/dev/#/signup.
+/// numa consola de administrador). Obtém-se uma chave gratuita em https://account.heigit.org (o antigo registo em openrouteservice.org/dev
+/// foi descontinuado; as chaves já existentes continuam válidas no novo endereço api.heigit.org).
 /// </summary>
 public static class ConfiguracaoRotas
 {

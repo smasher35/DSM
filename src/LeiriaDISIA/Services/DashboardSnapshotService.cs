@@ -68,12 +68,15 @@ public static class DashboardSnapshotService
     /// necessidade futura de capturar o Dashboard inteiro numa única imagem). Devolve null se a
     /// captura falhar por qualquer motivo — o relatório continua a ser gerado na mesma, apenas sem
     /// esta secção.</summary>
-    public static LeiriaDISIA.Views.DashboardView.DashboardSeccoesSnapshot? CapturarSeccoes(int? largura = null)
+    /// <param name="dataReferencia">Opcional: recria o Dashboard tal como estava nessa data (ex.: último
+    /// dia do mês do Relatório Mensal), em vez de usar a data atual — ver DashboardService.Gerar.</param>
+    public static LeiriaDISIA.Views.DashboardView.DashboardSeccoesSnapshot? CapturarSeccoes(int? largura = null,
+        DateTime? dataReferencia = null)
     {
         Window? janelaAuxiliar = null;
         try
         {
-            var dashboard = PrepararDashboardParaCaptura(largura, out janelaAuxiliar);
+            var dashboard = PrepararDashboardParaCaptura(largura, out janelaAuxiliar, dataReferencia);
             return dashboard.CapturarSeccoes();
         }
         catch
@@ -147,11 +150,12 @@ public static class DashboardSnapshotService
     /// <see cref="Capturar"/> ou <see cref="CapturarSeccoes"/>. A janela criada é devolvida em
     /// <paramref name="janelaAuxiliar"/> para o chamador a poder fechar no seu próprio "finally",
     /// mesmo que a captura em si falhe a meio.</summary>
-    private static LeiriaDISIA.Views.DashboardView PrepararDashboardParaCaptura(int? largura, out Window janelaAuxiliar)
+    private static LeiriaDISIA.Views.DashboardView PrepararDashboardParaCaptura(int? largura, out Window janelaAuxiliar,
+        DateTime? dataReferencia = null)
     {
         var larguraCaptura = largura ?? (DashboardResolucaoService.UhdAtivo ? 2560 : 1400);
 
-        var dashboard = new LeiriaDISIA.Views.DashboardView(desativarAnimacoes: true);
+        var dashboard = new LeiriaDISIA.Views.DashboardView(desativarAnimacoes: true, dataReferencia: dataReferencia);
 
         // O LiveCharts (assente em SkiaSharp) só desenha quando o controlo está efetivamente
         // ligado a uma janela real (é preciso um "PresentationSource" válido) — por isso usa-se

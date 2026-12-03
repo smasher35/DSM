@@ -1,4 +1,5 @@
 using LeiriaDISIA.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace LeiriaDISIA.Services;
 
@@ -124,6 +125,60 @@ public static class RecolhaEquipamentoService
     /// para o mesmo equipamento.</summary>
     public static bool TemRecolhaPendente(int equipamentoId) =>
         App.Db.EquipamentosRecolhidos.Any(r => r.EquipamentoId == equipamentoId && r.DataEntrega == null);
+
+    /// <summary>
+    /// Encerra as recolhas ainda pendentes (não entregues) de um equipamento que acabou de ser
+    /// abatido — típico de um equipamento recolhido para reparação que afinal não tinha
+    /// reparação. Sem isto, o equipamento abatido continuava a aparecer em "Equipamento
+    /// Recolhido" e no painel "Equipamento atualmente recolhido desta escola" das Intervenções,
+    /// como se ainda fosse para devolver à escola, e passava a "Aguarda Entrega" ao fechar a
+    /// Atividade DISIA.
+    ///
+    /// Cada recolha pendente fica com o estado "Abatido" e <see cref="EquipamentoRecolhido.DataEntrega"/>
+    /// = data do abate (é esta data que, em toda a aplicação, marca uma recolha como já não
+    /// pendente). Acrescenta também uma nota às Observações da recolha e da Atividade DISIA
+    /// associada (quando existe), para o abate ficar registado no acompanhamento da reparação —
+    /// a atividade em si não é fechada automaticamente, já que pode ainda ter outro equipamento
+    /// em reparação.
+    ///
+    /// Não grava: cabe a quem chama fazer <c>SaveChanges()</c> (todos os pontos de abate já o
+    /// fazem logo a seguir a mudar o estado do equipamento para "Abatido").
+    /// Usado em Views/EquipamentoAbatidoEditWindow, Views/IntervencaoEditWindow ("Equipamento a
+    /// abater"), Views/EquipamentoEditWindow (estado mudado para "Abatido") e
+    /// Views/AtividadeDisiaEditWindow (botão "Abater" de cada equipamento).
+    /// </summary>
+    /// <returns>Número de recolhas encerradas.</returns>
+    public static int FecharRecolhasPorAbate(int equipamentoId, DateTime dataAbate)
+    {
+        var pendentes = App.Db.EquipamentosRecolhidos
+            .Include(r => r.Equipamento)
+            .Include(r => r.AtividadeDisia)
+            .Where(r => r.EquipamentoId == equipamentoId && r.DataEntrega == null)
+            .ToList();
+
+        foreach (var recolha in pendentes)
+        {
+            var nota = $"Equipamento abatido em {dataAbate:dd/MM/yyyy} — não devolvido à escola.";
+
+            recolha.Estado = EstadosRecolha.Abatido;
+            recolha.DataEntrega = dataAbate.Date;
+            recolha.MarcadoProntoEm = null;
+            recolha.Observacoes = string.IsNullOrWhiteSpace(recolha.Observacoes)
+                ? nota
+                : $"{recolha.Observacoes}\n{nota}";
+
+            if (recolha.AtividadeDisia != null)
+            {
+                var notaAtividade = $"Equipamento Nº Série {recolha.Equipamento?.NumeroSerie} abatido em " +
+                                    $"{dataAbate:dd/MM/yyyy} (sem reparação) — não será devolvido à escola.";
+                recolha.AtividadeDisia.Observacoes = string.IsNullOrWhiteSpace(recolha.AtividadeDisia.Observacoes)
+                    ? notaAtividade
+                    : $"{recolha.AtividadeDisia.Observacoes}\n{notaAtividade}";
+            }
+        }
+
+        return pendentes.Count;
+    }
 
     /// <summary>
     /// Cria, sozinho e sem depender de mais nada, o registo <see cref="EquipamentoRecolhido"/> (já

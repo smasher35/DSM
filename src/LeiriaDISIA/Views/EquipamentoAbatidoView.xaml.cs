@@ -104,6 +104,7 @@ public partial class EquipamentoAbatidoView : UserControl
         {
             var equipamento = App.Db.Equipamentos.First(x => x.Id == equipamentoId);
             equipamento.Estado = EstadosEquipamento.Abatido;
+            LeiriaDISIA.Services.RecolhaEquipamentoService.FecharRecolhasPorAbate(equipamento.Id, _selecionado.DataAbate);
             App.Db.SaveChanges();
         }
 

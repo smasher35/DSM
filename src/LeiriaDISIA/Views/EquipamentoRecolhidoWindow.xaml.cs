@@ -46,7 +46,8 @@ public partial class EquipamentoRecolhidoWindow : Window
         // vez de Enum.GetValues, seguindo o mesmo raciocínio usado para esses outros módulos.
         LegendaEstados.ItemsSource = new[]
         {
-            EstadosRecolha.Pendente, EstadosRecolha.EmReparacao, EstadosRecolha.AguardaEntrega, EstadosRecolha.Entregue
+            EstadosRecolha.Pendente, EstadosRecolha.EmReparacao, EstadosRecolha.AguardaEntrega, EstadosRecolha.Entregue,
+            EstadosRecolha.Abatido
         }.Select(estado => new { Nome = estado, Cor = EstadoCores.CorEstadoRecolha(estado) }).ToList();
 
         Recarregar();

@@ -113,7 +113,8 @@ public static class DbInitializer
             Seed(GruposValorFixo.VelocidadeFibra,
                 "16 Mbps", "32 Mbps", "100 Mbps", "200 Mbps", "500 Mbps", "1 Gbps");
             Seed(GruposValorFixo.EstadoRecolha,
-                EstadosRecolha.Pendente, EstadosRecolha.EmReparacao, EstadosRecolha.AguardaEntrega, EstadosRecolha.Entregue);
+                EstadosRecolha.Pendente, EstadosRecolha.EmReparacao, EstadosRecolha.AguardaEntrega, EstadosRecolha.Entregue,
+                EstadosRecolha.Abatido);
 
             // NOTA (11): "CategoriaAtividadeDisia", "EstadoIntervencaoEAtividadeDisia" e
             // "EstadoPedidoIntervencao" NÃO são semeados aqui na tabela ValoresFixos — são grupos

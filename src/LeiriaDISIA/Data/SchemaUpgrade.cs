@@ -87,6 +87,10 @@ public static class SchemaUpgrade
         GarantirValorFixo(conexao, GruposValorFixo.EstadoEquipamento, EstadosEquipamento.Recolhido, 1);
         GarantirValorFixo(conexao, GruposValorFixo.EstadoEquipamento, EstadosEquipamento.AguardaEntrega, 4);
 
+        // Novo estado de recolha "Abatido" — equipamento abatido enquanto estava na DISIA, sem
+        // devolução à escola (ver RecolhaEquipamentoService.FecharRecolhasPorAbate).
+        GarantirValorFixo(conexao, GruposValorFixo.EstadoRecolha, EstadosRecolha.Abatido, 4);
+
         // O estado do equipamento deixou de ser um enum fixo (EmServico/EmReparacao/EmArmazem/Abatido)
         // e passou a texto configurável em Dados Fixos, com um novo estado intermédio "Reparado".
         // Atualiza os valores antigos gravados pelo enum para o texto de exibição correspondente.
@@ -241,6 +245,95 @@ public static class SchemaUpgrade
         AdicionarColunaSeNaoExistir(conexao, "PedidosIntervencao", "DiasEmEsperaAcumulados", "INTEGER NOT NULL DEFAULT 0");
 
         CriarIntervencaoEquipamentosNovosSePreciso(conexao);
+
+        // Correção de dados: até agora, abater um equipamento que estava recolhido na DISIA não
+        // encerrava a respetiva recolha — o equipamento continuava a aparecer em "Equipamento
+        // Recolhido" e no painel "Equipamento atualmente recolhido desta escola" das Intervenções,
+        // como se ainda fosse para devolver. Encerra essas recolhas órfãs (idempotente: depois da
+        // primeira vez já não há nada a corrigir).
+        AssociarAbatesSemEquipamento(conexao);
+        EncerrarRecolhasDeEquipamentoAbatido(conexao);
+    }
+
+    /// <summary>Correção de dados: abates registados com o Nº de Série escrito à mão (sem usar
+    /// "Escolher...") ficavam sem ligação ao inventário — o equipamento continuava "Em Serviço" e
+    /// a recolha pendente não era encerrada. Liga cada um desses abates ao equipamento com o
+    /// MESMO Nº de Série (comparação sem maiúsculas/espaços, só quando há exatamente um
+    /// equipamento com esse número e o abate não está "Cancelado") e marca o equipamento como
+    /// "Abatido"; a recolha é encerrada logo a seguir por EncerrarRecolhasDeEquipamentoAbatido.
+    /// Idempotente: um abate já associado não volta a ser tocado. Abates sem Nº de Série, ou com
+    /// número ambíguo, ficam como estão (podem ser associados abrindo-os e gravando, ver
+    /// Views/EquipamentoAbatidoEditWindow.AssociarEquipamentoEscritoAMao).</summary>
+    private static void AssociarAbatesSemEquipamento(SqliteConnection conexao)
+    {
+        if (!TabelaExiste(conexao, "EquipamentosAbatidos") || !TabelaExiste(conexao, "Equipamentos")) return;
+
+        const string correspondente = """
+            (SELECT e."Id" FROM "Equipamentos" e
+             WHERE lower(trim(e."NumeroSerie")) = lower(trim("EquipamentosAbatidos"."NumeroSerie")))
+            """;
+        const string unico = """
+            (SELECT COUNT(*) FROM "Equipamentos" e
+             WHERE lower(trim(e."NumeroSerie")) = lower(trim("EquipamentosAbatidos"."NumeroSerie"))) = 1
+            """;
+
+        const string orfaosALigar = $"""
+            "EquipamentoId" IS NULL
+              AND "NumeroSerie" IS NOT NULL AND length(trim("NumeroSerie")) >= 4
+              AND COALESCE("Status", '') <> 'Cancelado'
+              AND {unico}
+            """;
+
+        // 1.º marca como "Abatido" só os equipamentos destes abates órfãos (antes de os ligar,
+        // para nunca tocar em equipamentos de abates já associados anteriormente)...
+        using (var marcar = conexao.CreateCommand())
+        {
+            marcar.CommandText = $"""
+                UPDATE "Equipamentos" SET "Estado" = '{EstadosEquipamento.Abatido}'
+                WHERE "Id" IN (SELECT {correspondente} FROM "EquipamentosAbatidos" WHERE {orfaosALigar})
+                """;
+            marcar.ExecuteNonQuery();
+        }
+
+        // 2.º ...e liga cada abate ao respetivo equipamento.
+        using var ligar = conexao.CreateCommand();
+        ligar.CommandText = $"""
+            UPDATE "EquipamentosAbatidos"
+            SET "EquipamentoId" = {correspondente}
+            WHERE {orfaosALigar}
+            """;
+        ligar.ExecuteNonQuery();
+    }
+
+    /// <summary>Encerra, com o estado "Abatido", as recolhas ainda pendentes (DataEntrega nula)
+    /// de equipamento que entretanto foi abatido — só quando o equipamento está mesmo no estado
+    /// "Abatido" E existe um registo em Equipamento Abatido com data igual ou posterior à da
+    /// recolha (o abate aconteceu durante esta recolha, não antes). A data de encerramento é a do
+    /// primeiro abate nessas condições. Mesmo resultado que
+    /// Services/RecolhaEquipamentoService.FecharRecolhasPorAbate produz para abates novos.</summary>
+    private static void EncerrarRecolhasDeEquipamentoAbatido(SqliteConnection conexao)
+    {
+        if (!TabelaExiste(conexao, "EquipamentosRecolhidos") || !TabelaExiste(conexao, "EquipamentosAbatidos")
+            || !TabelaExiste(conexao, "Equipamentos")) return;
+
+        using var cmd = conexao.CreateCommand();
+        cmd.CommandText = $"""
+            UPDATE "EquipamentosRecolhidos"
+            SET "Estado" = '{EstadosRecolha.Abatido}',
+                "DataEntrega" = (SELECT MIN(a."DataAbate") FROM "EquipamentosAbatidos" a
+                                 WHERE a."EquipamentoId" = "EquipamentosRecolhidos"."EquipamentoId"
+                                   AND date(a."DataAbate") >= date("EquipamentosRecolhidos"."DataRecolha")),
+                "Observacoes" = COALESCE("Observacoes" || char(10), '') ||
+                                'Recolha encerrada automaticamente: equipamento abatido (não devolvido à escola).'
+            WHERE "DataEntrega" IS NULL
+              AND EXISTS (SELECT 1 FROM "Equipamentos" e
+                          WHERE e."Id" = "EquipamentosRecolhidos"."EquipamentoId"
+                            AND e."Estado" = '{EstadosEquipamento.Abatido}')
+              AND EXISTS (SELECT 1 FROM "EquipamentosAbatidos" a
+                          WHERE a."EquipamentoId" = "EquipamentosRecolhidos"."EquipamentoId"
+                            AND date(a."DataAbate") >= date("EquipamentosRecolhidos"."DataRecolha"))
+            """;
+        cmd.ExecuteNonQuery();
     }
 
     /// <summary>Equipamento novo entregue e instalado numa escola durante uma intervenção, sem

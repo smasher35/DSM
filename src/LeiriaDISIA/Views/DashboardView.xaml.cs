@@ -49,8 +49,16 @@ public partial class DashboardView : UserControl
     private const double AlturaChartCategoriaAgrupamentoFhd = 280, AlturaChartCategoriaAgrupamentoUhd = 240;
     private const double AlturaChartPendentesFhd = 240, AlturaChartPendentesUhd = 220;
 
-    public DashboardView(bool desativarAnimacoes = false)
+    /// <summary>Data a usar como "hoje" (null = data atual) — ver <see cref="DashboardService.Gerar"/>.
+    /// Só é indicada pela captura do Dashboard para o Relatório Mensal.</summary>
+    private readonly DateTime? _dataReferencia;
+
+    /// <param name="dataReferencia">Opcional: recria o Dashboard tal como estava nessa data (usado
+    /// pelo Relatório Mensal, com o último dia do mês do relatório — ver
+    /// Services/DashboardSnapshotService.CapturarSeccoes).</param>
+    public DashboardView(bool desativarAnimacoes = false, DateTime? dataReferencia = null)
     {
+        _dataReferencia = dataReferencia;
         InitializeComponent();
         _velocidadeAnimacao = desativarAnimacoes ? TimeSpan.Zero : TimeSpan.FromMilliseconds(1500);
 
@@ -477,11 +485,13 @@ public partial class DashboardView : UserControl
         ChartCategoriaAgrupamentoMes.AnimationsSpeed = _velocidadeAnimacao;
         ChartPendentes.AnimationsSpeed               = _velocidadeAnimacao;
 
-        var ano = DateTime.Today.Year;
+        var ano = _dataReferencia?.Year ?? DateTime.Today.Year;
         var servico = new DashboardService(App.Db);
-        var resumo = servico.Gerar(ano);
+        var resumo = servico.Gerar(ano, _dataReferencia);
 
-        TxtAno.Text = $"— {ano}";
+        TxtAno.Text = _dataReferencia is { } dataRef
+            ? $"— situação a {dataRef.ToString("d 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("pt-PT"))}"
+            : $"— {ano}";
         KpiTotalAno.Text = resumo.TotalIntervencoesAnoCorrente.ToString();
         KpiTotalMes.Text = resumo.TotalIntervencoesMesCorrente.ToString();
         KpiTotalGlobal.Text = resumo.TotalIntervencoesGlobal.ToString();
@@ -507,7 +517,7 @@ public partial class DashboardView : UserControl
 
         // Distribuição do Parque de Equipamento (gauges: % de cada tipo face ao total geral)
         var totalEquip = resumo.TotalEquipamentoGeral;
-        TxtTotalEquipamentoGeral.Text = $"% de cada tipo face ao total de equipamento registado ({totalEquip} equipamentos)";
+        TxtTotalEquipamentoGeral.Text = $"% de cada tipo face ao total de equipamento em uso, sem abatidos ({totalEquip} equipamentos)";
 
         GaugeTotalComputadores.Series = ConstruirGaugePercentagem(resumo.TotalComputadores, totalEquip, "#3B82F6");
         TxtGaugeTotalComputadores.Text = $"{resumo.TotalComputadores} / {totalEquip}";

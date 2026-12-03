@@ -176,7 +176,10 @@ public partial class EquipamentoRecolhidoEditWindow : Window
         var dataRecolha = DpRecolha.SelectedDate ?? DateTime.Today;
         registo.DataRecolha = dataRecolha;
         registo.Estado = estado;
+        // "Entregue" e "Abatido" encerram a recolha — ambos precisam de uma data (de entrega ou
+        // de abate) para deixarem de aparecer como pendentes.
         registo.DataEntrega = estado.Equals(EstadosRecolha.Entregue, StringComparison.OrdinalIgnoreCase)
+                              || estado.Equals(EstadosRecolha.Abatido, StringComparison.OrdinalIgnoreCase)
             ? (DpEntrega.SelectedDate ?? DateTime.Today)
             : DpEntrega.SelectedDate;
         registo.Observacoes = string.IsNullOrWhiteSpace(TxtObservacoes.Text) ? null : TxtObservacoes.Text.Trim();

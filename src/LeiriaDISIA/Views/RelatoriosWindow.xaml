@@ -117,7 +117,11 @@
                                             </StackPanel>
                                             <TextBlock x:Name="TxtNomeImagemPedidos" Text="(nenhuma imagem anexada)" FontSize="10" Foreground="{StaticResource BrushTextSecondary}" />
                                         </StackPanel>
-                                        <StackPanel>
+                                        <!-- A imagem dos Workflows SIGA deixou de entrar no relatório mensal: foi
+                                             substituída por um gráfico gerado a partir dos 4 totais acima, com um
+                                             pequeno texto explicativo (ver RelatorioService.TextoAtividadesSiga). O
+                                             campo fica escondido, sem apagar código nem a coluna da base de dados. -->
+                                        <StackPanel Visibility="Collapsed">
                                             <TextBlock Text="Imagem: Workflows SIGA" FontSize="11" FontWeight="SemiBold" />
                                             <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
                                                 <Button Content="🖼️ Anexar Imagem..." Style="{StaticResource AdminButtonOrange}" HorizontalAlignment="Left" Click="AnexarImagemWorkflowSiga_Click" />
@@ -190,10 +194,14 @@
                                 <StackPanel Grid.Column="6">
                                     <TextBlock Text="Relatório Anual" FontWeight="Bold" Foreground="{StaticResource BrushPrimary}"
                                                TextWrapping="Wrap" Margin="0,0,0,4" />
-                                    <TextBlock Text="Resumo anual, agregando os totais de todos os meses do ano selecionado (usa o Ano escolhido acima)."
+                                    <TextBlock Text="Relatório completo do ano selecionado (usa o Ano escolhido acima): análises, gráficos, conclusões e propostas."
                                                TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10" />
-                                    <Button Content="Gerar Relatório Anual (.docx)" Style="{StaticResource ReportButton}"
-                                            Click="GerarAnual_Click" Padding="8,10"
+                                    <!-- Relatório Anual em PDF (A4 retrato) — ver Services/RelatorioAnual. -->
+                                    <Button Content="📊 Gerar Relatório Anual (PDF)" Style="{StaticResource ReportButton}"
+                                            Click="GerarAnualPdf_Click" Padding="8,10"
+                                            HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                                    <Button Content="Resumo Anual (.docx)" Style="{StaticResource ReportButton}"
+                                            Click="GerarAnual_Click" Padding="8,6"
                                             HorizontalAlignment="Stretch" />
                                 </StackPanel>
 

@@ -1066,6 +1066,8 @@ public class ExcelImportService
                     Observacoes = string.IsNullOrWhiteSpace(observacoes) ? null : observacoes
                 });
                 equipamento.Estado = EstadosEquipamento.Abatido;
+                // Se estava recolhido na DISIA, encerra a recolha pendente (mesmo contexto App.Db).
+                RecolhaEquipamentoService.FecharRecolhasPorAbate(equipamento.Id, dataAbate.Date);
                 resultado.AbatesImportados++;
             }
             catch (Exception ex)

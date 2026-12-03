@@ -78,6 +78,90 @@ public partial class EquipamentoAbatidoEditWindow : Window
         TxtObservacoes.Text = abate.Observacoes;
     }
 
+    /// <summary>Abre "Registar Abate" já com o equipamento indicado escolhido e os campos
+    /// preenchidos — usado pelo botão "Abater" de cada equipamento em Atividades DISIA (ver
+    /// Views/AtividadeDisiaEditWindow.AbaterEquipamento_Click), para abater equipamento recolhido
+    /// que afinal não tem reparação sem ter de o procurar outra vez.</summary>
+    /// <param name="observacoesIniciais">Texto inicial opcional para as Observações.</param>
+    public EquipamentoAbatidoEditWindow(Equipamento equipamentoPreSelecionado, string? observacoesIniciais = null)
+        : this((EquipamentoAbatido?)null)
+    {
+        if (equipamentoPreSelecionado == null) return;
+
+        PreencherAPartirDoEquipamento(App.Db.Equipamentos.Include(eq => eq.Escola)
+            .First(eq => eq.Id == equipamentoPreSelecionado.Id));
+
+        if (!string.IsNullOrWhiteSpace(observacoesIniciais))
+            TxtObservacoes.Text = observacoesIniciais;
+    }
+
+    /// <summary>
+    /// Quando o equipamento não foi escolhido com "Escolher...", procura no inventário um
+    /// equipamento (ainda não abatido) com o Nº de Série indicado — ou, sem Nº de Série, com o
+    /// Nº de Inventário — e pergunta se o abate deve ficar associado a ele.
+    /// </summary>
+    /// <returns><c>false</c> para cancelar a gravação (o utilizador quer rever ou escolher o
+    /// equipamento à mão); <c>true</c> para continuar, associado ou não.</returns>
+    private bool AssociarEquipamentoEscritoAMao()
+    {
+        var serie = TxtNumeroSerie.Text?.Trim() ?? "";
+        var inventario = TxtNumeroInventario.Text?.Trim() ?? "";
+
+        var candidatos = new List<Equipamento>();
+        if (serie.Length > 0)
+        {
+            var serieMinusc = serie.ToLower();
+            candidatos = App.Db.Equipamentos.Include(eq => eq.Escola)
+                .Where(eq => eq.Estado != EstadosEquipamento.Abatido
+                             && eq.NumeroSerie != null && eq.NumeroSerie.Trim().ToLower() == serieMinusc)
+                .ToList();
+        }
+        if (candidatos.Count == 0 && inventario.Length > 0)
+        {
+            candidatos = App.Db.Equipamentos.Include(eq => eq.Escola)
+                .Where(eq => eq.Estado != EstadosEquipamento.Abatido
+                             && eq.NumeroInventario != null && eq.NumeroInventario.Trim() == inventario)
+                .ToList();
+        }
+
+        if (candidatos.Count == 0)
+        {
+            return MessageBox.Show(
+                "Não foi encontrado no inventário nenhum equipamento (por abater) com este Nº de Série / Nº de Inventário.\n\n" +
+                "O abate fica registado apenas como histórico, sem alterar o inventário nem as recolhas.\n\n" +
+                "Gravar assim? (Escolha \"Não\" para rever os números ou usar o botão \"Escolher...\".)",
+                "Equipamento não encontrado no inventário", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        }
+
+        if (candidatos.Count > 1)
+        {
+            MessageBox.Show(
+                $"Há {candidatos.Count} equipamentos no inventário com este número. Use o botão \"Escolher...\" " +
+                "para indicar qual deles está a ser abatido.",
+                "Vários equipamentos encontrados", MessageBoxButton.OK, MessageBoxImage.Information);
+            return false;
+        }
+
+        var encontrado = candidatos[0];
+        var resposta = MessageBox.Show(
+            "Este número corresponde a um equipamento do inventário:\n\n" +
+            $"{encontrado.Tipo} {encontrado.Marca} {encontrado.Modelo}".Trim() + "\n" +
+            $"Nº Série: {encontrado.NumeroSerie ?? "—"}  •  Nº Inventário: {encontrado.NumeroInventario ?? "—"}\n" +
+            $"Escola: {encontrado.Escola?.Nome ?? "—"}  •  Estado atual: {encontrado.Estado}\n\n" +
+            "Associar o abate a este equipamento? Passa a \"Abatido\" e deixa de aparecer em Equipamento " +
+            "Recolhido, nas Intervenções e no Dashboard.\n\n" +
+            "Sim — associar  •  Não — gravar só o registo do abate  •  Cancelar — voltar ao formulário",
+            "Associar ao equipamento do inventário?", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+
+        if (resposta == MessageBoxResult.Cancel) return false;
+        if (resposta == MessageBoxResult.Yes)
+        {
+            _equipamentoSelecionado = encontrado;
+            AtualizarTextoEquipamento();
+        }
+        return true;
+    }
+
     private void AtualizarTextoEquipamento()
     {
         TxtEquipamentoSelecionado.Text = _equipamentoSelecionado == null
@@ -120,8 +204,15 @@ public partial class EquipamentoAbatidoEditWindow : Window
         var picker = new EquipamentoPickerWindow(escolaIdFiltro) { Owner = this };
         if (picker.ShowDialog() != true || picker.EquipamentoSelecionado == null) return;
 
-        _equipamentoSelecionado = App.Db.Equipamentos.Include(eq => eq.Escola)
-            .First(eq => eq.Id == picker.EquipamentoSelecionado.Id);
+        PreencherAPartirDoEquipamento(App.Db.Equipamentos.Include(eq => eq.Escola)
+            .First(eq => eq.Id == picker.EquipamentoSelecionado.Id));
+    }
+
+    /// <summary>Seleciona o equipamento e preenche automaticamente os campos a partir dele — usado
+    /// pelo botão "Escolher..." e pelo construtor com equipamento pré-selecionado.</summary>
+    private void PreencherAPartirDoEquipamento(Equipamento equipamento)
+    {
+        _equipamentoSelecionado = equipamento;
         AtualizarTextoEquipamento();
 
         // Preenche automaticamente os campos a partir do equipamento escolhido (o utilizador
@@ -176,6 +267,14 @@ public partial class EquipamentoAbatidoEditWindow : Window
             return;
         }
 
+        // Nº de série / inventário escrito à mão, sem usar "Escolher...": antes, o abate ficava
+        // gravado SEM ligação ao inventário — o equipamento continuava "Em Serviço", a recolha
+        // pendente não era encerrada e ele continuava a aparecer em Equipamento Recolhido, nas
+        // Intervenções e no Dashboard. Procura-se agora o equipamento correspondente e propõe-se
+        // associá-lo (também serve para corrigir abates antigos: basta abri-los e gravar).
+        if (_equipamentoSelecionado == null && !AssociarEquipamentoEscritoAMao())
+            return;
+
         var equipamentoId = _equipamentoSelecionado?.Id;
 
         EquipamentoAbatido abate;
@@ -204,6 +303,11 @@ public partial class EquipamentoAbatidoEditWindow : Window
         {
             var equipamento = App.Db.Equipamentos.First(x => x.Id == equipamentoId);
             equipamento.Estado = EstadosEquipamento.Abatido;
+
+            // Equipamento que estava recolhido na DISIA (ex.: sem reparação possível): encerra a
+            // recolha pendente, para deixar de aparecer como "para devolver à escola".
+            RecolhaEquipamentoService.FecharRecolhasPorAbate(equipamento.Id, abate.DataAbate);
+
             App.Db.SaveChanges();
         }
 

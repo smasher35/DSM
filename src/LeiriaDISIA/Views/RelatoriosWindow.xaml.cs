@@ -349,6 +349,30 @@ public partial class RelatoriosWindow : Window
         }
     }
 
+    /// <summary>Relatório Anual de Atividades em PDF (A4 retrato): recolhe todos os números do ano
+    /// escolhido (Services/RelatorioAnual/RelatorioAnualColetor) e compõe o documento com análises,
+    /// gráficos, conclusões e propostas (Services/RelatorioAnual/RelatorioAnualPdf). Usa os mesmos
+    /// dados do autor/divisão/contactos do relatório mensal.</summary>
+    private void GerarAnualPdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (CmbAno.SelectedItem is not int ano) return;
+
+        GerarPdf($"Relatorio_Anual_Atividades_DISIA_{ano}.pdf", caminho =>
+        {
+            System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            try
+            {
+                var dados = new LeiriaDISIA.Services.RelatorioAnual.RelatorioAnualColetor(App.Db)
+                    .Recolher(ano, TxtAutor.Text, TxtDivisao.Text, TxtTelefone.Text, TxtEmail.Text);
+                LeiriaDISIA.Services.RelatorioAnual.RelatorioAnualPdf.Gerar(dados, AppAssets.LogoMunicipio, AppAssets.LogoDisia, caminho);
+            }
+            finally
+            {
+                System.Windows.Input.Mouse.OverrideCursor = null;
+            }
+        });
+    }
+
     private void GerarAnual_Click(object sender, RoutedEventArgs e)
     {
         var ano = (int)CmbAno.SelectedItem;
