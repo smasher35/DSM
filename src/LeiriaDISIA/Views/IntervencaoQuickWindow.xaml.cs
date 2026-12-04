@@ -18,35 +18,51 @@ public partial class IntervencaoQuickWindow : Window
     {
         InitializeComponent();
 
-        // SizeToContent cresce até caber sempre todo o conteúdo, sem deixar nenhum campo por
-        // mostrar — trava-se aqui esse crescimento no limite da área de trabalho disponível, para
-        // nunca ultrapassar o ecrã (mesmo padrão já usado em Views/PedidoEditWindow.xaml.cs).
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
-
-        // 1.2.1: tinge a barra de titulo nativa com um tom azul sobrio, consistente com a
-        // identidade da aplicacao - ver Services/TitleBarService.cs. A janela continua nativa;
-        // mover, minimizar, maximizar, fechar e o comportamento modal nao sao afetados.
-        SourceInitialized += (_, _) => TitleBarService.AplicarCorSobria(this);
-
         _escola = escola;
         _pedidoOrigem = pedidoOrigem;
 
-        TxtEscolaInfo.Text = $"{escola.Nome}  •  {escola.Agrupamento?.Nome}  •  Cód. GEPE: {escola.CodGEPE}";
+        var detalhes = new[] { escola.Nome, escola.Agrupamento?.Nome, escola.CodGEPE == null ? null : $"Cód. GEPE {escola.CodGEPE}" };
+        Gaveta.Subtitulo = string.Join("  ·  ", detalhes.Where(t => !string.IsNullOrWhiteSpace(t)));
+        Gaveta.Dica = pedidoOrigem != null
+            ? "Ao guardar, o pedido fica concluído e ligado a esta intervenção."
+            : "A intervenção fica registada nesta escola.";
         DpData.SelectedDate = DateTime.Today;
 
         if (pedidoOrigem != null)
             TxtDescricao.Text = pedidoOrigem.Razao;
 
+        // v16.31: categorias em pastilhas (CheckBox com o estilo PastilhaCheck).
         var categorias = App.Db.CategoriasIntervencao.Where(c => c.Ativa).OrderBy(c => c.Nome).ToList();
         foreach (var cat in categorias)
         {
-            var cb = new CheckBox { Content = cat.Nome, Tag = cat, Margin = new Thickness(0, 2, 0, 2) };
+            var cb = new CheckBox { Content = cat.Nome, Tag = cat };
+            cb.SetResourceReference(StyleProperty, "PastilhaCheck");
+            cb.Checked += (_, _) => AtualizarPassos();
+            cb.Unchecked += (_, _) => AtualizarPassos();
             _checkBoxesCategorias.Add(cb);
-            ListaCategorias.Items.Add(cb);
+            ListaCategorias.Children.Add(cb);
         }
 
         CmbEstado.ItemsSource = Enum.GetValues<EstadoIntervencao>();
         CmbEstado.SelectedItem = EstadoIntervencao.Fechada;
+        CmbEstado.SelectionChanged += (_, _) => AtualizarMotivo();
+        AtualizarMotivo();
+        AtualizarPassos();
+    }
+
+    private void TxtDescricao_TextChanged(object sender, TextChangedEventArgs e) => AtualizarPassos();
+
+    private void AtualizarMotivo()
+    {
+        if (PainelMotivo == null) return;
+        PainelMotivo.Visibility = CmbEstado.SelectedItem is EstadoIntervencao.Pendente ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AtualizarPassos()
+    {
+        if (Gaveta == null) return;
+        Gaveta.PassoAtual = string.IsNullOrWhiteSpace(TxtDescricao.Text) ? 1
+            : !_checkBoxesCategorias.Any(c => c.IsChecked == true) ? 2 : 3;
     }
 
     private void Cancelar_Click(object sender, RoutedEventArgs e)

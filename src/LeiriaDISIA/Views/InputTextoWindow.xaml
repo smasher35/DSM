@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Introduzir Valor" Width="460" SizeToContent="Height" MinHeight="220"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BrushBackground}" ResizeMode="NoResize">
+        Background="{DynamicResource BrushBackground}" ResizeMode="NoResize">
     <StackPanel Margin="24">
         <TextBlock x:Name="TxtMensagem" TextWrapping="Wrap" Margin="0,0,0,16" FontSize="14" />
         <TextBox x:Name="TxtInput" Margin="0,0,0,24" Padding="8" FontSize="14" Height="34" VerticalContentAlignment="Center" />

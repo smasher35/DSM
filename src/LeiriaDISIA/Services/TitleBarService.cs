@@ -36,7 +36,10 @@ public static class TitleBarService
             var hwnd = new WindowInteropHelper(janela).Handle;
             if (hwnd == IntPtr.Zero) return;
 
-            var cor = corBarra ?? (Color)ColorConverter.ConvertFromString("#1F4E79");
+            // v16.22: a cor por omissão acompanha o tema (azul da marca no claro, azul-marinho
+            // da barra lateral no escuro).
+            var cor = corBarra ?? (Color)ColorConverter.ConvertFromString(
+                ThemeService.TemaAtual == TemaAplicacao.Escuro ? "#0B1628" : "#1F4E79");
             var corLetras = corTexto ?? Colors.White;
 
             var corBarraRef = ParaCOLORREF(cor);
@@ -51,6 +54,13 @@ public static class TitleBarService
             // comunicar com a DWM: a janela simplesmente mantém a barra de título standard do
             // sistema — não há nada de crítico a tratar aqui.
         }
+    }
+
+    /// <summary>v16.22: volta a pintar a barra de título de todas as janelas abertas (após trocar de tema).</summary>
+    public static void AplicarATodas()
+    {
+        foreach (Window janela in Application.Current.Windows)
+            AplicarCorSobria(janela);
     }
 
     /// <summary>Converte uma <see cref="Color"/> do WPF para o formato COLORREF (0x00BBGGRR)

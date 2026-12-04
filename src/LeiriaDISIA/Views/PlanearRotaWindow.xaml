@@ -1,82 +1,63 @@
-<Window x:Class="LeiriaDISIA.Views.PlanearRotaWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        Title="Planear Rota de Intervenções" WindowState="Maximized"
-        Background="{StaticResource BrushBackground}" FontFamily="Segoe UI">
-    <DockPanel Margin="24">
-        <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,0,16">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="🗺️ Planear Rota de Intervenções" FontSize="20" FontWeight="Bold"
-                           Foreground="{StaticResource BrushPrimary}" VerticalAlignment="Center" Margin="0,0,30,0" />
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:LeiriaDISIA.Services" xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf" x:Class="LeiriaDISIA.Views.PlanearRotaWindow" Title="Planear Rota de Intervenções" WindowState="Maximized" Background="{DynamicResource BrushBackground}" FontFamily="Segoe UI">
+    <!-- Sem deslocamento exterior: o mapa (WebView2) não se recorta dentro de um ScrollViewer. -->
+    <DockPanel Margin="20,16,20,16">
+        <HeaderedContentControl Style="{StaticResource ModuloHero2}" Tag="rota" Header="Planear Rota de Intervenções" services:LayoutModerno.Cor="turquesa" services:LayoutModerno.Subtitulo="Ordem de visita às escolas, horários previstos e percurso no mapa" services:LayoutModerno.TextoBotao="✕  Fechar" ButtonBase.Click="Fechar_Click"/>
+        <Border Style="{StaticResource BarraFerramentas}">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="Data" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,8"/>
+                <DatePicker x:Name="DpData" Width="130" SelectedDateChanged="DpData_SelectedDateChanged" Margin="0,0,20,8"/>
 
-                <TextBlock Text="Data" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <DatePicker x:Name="DpData" Width="130" SelectedDateChanged="DpData_SelectedDateChanged" Margin="0,0,20,0" />
+                <TextBlock Text="Hora de Partida" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,8"/>
+                <TextBox x:Name="TxtHoraPartida" Text="09:00" Width="60" Margin="0,0,20,8" ToolTip="Formato HH:mm"/>
 
-                <TextBlock Text="Hora de Partida" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBox x:Name="TxtHoraPartida" Text="09:00" Width="60" Margin="0,0,20,0"
-                         ToolTip="Formato HH:mm" />
+                <TextBlock Text="Limite de Horas da Equipa" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,8"/>
+                <TextBox x:Name="TxtLimiteHoras" Width="50" Margin="0,0,4,8" ToolTip="Deixe em branco para não aplicar limite. Aceita vírgula ou ponto como separador decimal (ex.: 7 ou 7,5)."/>
+                <TextBlock Text="h" VerticalAlignment="Center" Margin="0,0,20,8"/>
 
-                <TextBlock Text="Limite de Horas da Equipa" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBox x:Name="TxtLimiteHoras" Width="50" Margin="0,0,4,0"
-                         ToolTip="Deixe em branco para não aplicar limite. Aceita vírgula ou ponto como separador decimal (ex.: 7 ou 7,5)." />
-                <TextBlock Text="h" VerticalAlignment="Center" Margin="0,0,20,0" />
-
-                <CheckBox x:Name="ChkRegressarSede" Content="Regressar à sede no final" IsChecked="True"
-                          VerticalAlignment="Center" Margin="0,0,20,0" />
-
-                <Button Content="Fechar" Click="Fechar_Click" />
-            </StackPanel>
+                <CheckBox x:Name="ChkRegressarSede" Content="Regressar à sede no final" IsChecked="True" VerticalAlignment="Center" Margin="0,0,20,8"/>
+            </WrapPanel>
         </Border>
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.5*" />
-                <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="0.9*" />
-                <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="0.9*" />
+                <ColumnDefinition Width="1.5*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="0.9*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="0.9*"/>
             </Grid.ColumnDefinitions>
 
             <!-- Coluna esquerda: seleção de pedidos elegíveis -->
             <Border Grid.Column="0" Style="{StaticResource CardStyle}">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="Pedidos elegíveis para este dia" Style="{StaticResource SectionTitleStyle}"
-                               FontSize="14" Margin="0,0,0,8" />
+                    <TextBlock Grid.Row="0" Text="Pedidos elegíveis para este dia" Style="{StaticResource SectionTitleStyle}" FontSize="14" Margin="0,0,0,8"/>
 
-                    <DataGrid x:Name="GridPedidos" Grid.Row="1" AutoGenerateColumns="False" CanUserSortColumns="True"
-                              RowStyle="{StaticResource DataGridRowClickableStyle}" MouseDoubleClick="GridPedidos_MouseDoubleClick"
-                              ToolTip="Duplo-clique num pedido para editar a respetiva escola, incluindo a morada e coordenadas.">
+                    <DataGrid x:Name="GridPedidos" Grid.Row="1" AutoGenerateColumns="False" CanUserSortColumns="True" RowStyle="{StaticResource DataGridRowClickableStyle}" MouseDoubleClick="GridPedidos_MouseDoubleClick" ToolTip="Duplo-clique num pedido para editar a respetiva escola, incluindo a morada e coordenadas.">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="✓" Width="36" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding Selecionado, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                  HorizontalAlignment="Center" IsEnabled="{Binding Origem.PodeSerSelecionado}" />
+                                        <CheckBox IsChecked="{Binding Selecionado, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" IsEnabled="{Binding Origem.PodeSerSelecionado}"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Escola" Binding="{Binding Pedido.Escola.Nome}" Width="*" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Prioridade" Binding="{Binding Pedido.Prioridade}" Width="Auto" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Dist. à Sede" Binding="{Binding Pedido.Escola.DistanciaKmSede, StringFormat={}{0:0.#} km}" Width="Auto" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Escola" Binding="{Binding Pedido.Escola.Nome}" Width="*" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Prioridade" Binding="{Binding Pedido.Prioridade}" Width="Auto" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Dist. à Sede" Binding="{Binding Pedido.Escola.DistanciaKmSede, StringFormat={}{0:0.#} km}" Width="Auto" IsReadOnly="True"/>
                             <DataGridTemplateColumn Header="Estado" Width="220" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
-                                            <Border Style="{StaticResource BadgeRectStyle}" Background="{Binding CorEstado, Converter={StaticResource HexColorToBrushConverter}}"
-                                                    ToolTip="{Binding Bloqueio}" HorizontalAlignment="Left">
-                                                <TextBlock Text="{Binding EstadoCurto}" Style="{StaticResource BadgeTextStyle}" />
+                                            <Border Style="{StaticResource BadgeRectStyle}" Background="{Binding CorEstado, Converter={StaticResource HexColorToBrushConverter}}" ToolTip="{Binding Bloqueio}" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding EstadoCurto}" Style="{StaticResource BadgeTextStyle}"/>
                                             </Border>
-                                            <Button Content="↺ Repor" Margin="8,0,0,0" Padding="8,3" FontSize="10.5"
-                                                    Visibility="{Binding PodeRepor, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                    ToolTip="Cancelar o plano de rota que ainda não foi realizado e libertar este pedido"
-                                                    Click="RepordPedido_Click" VerticalAlignment="Center">
+                                            <Button Content="↺ Repor" Margin="8,0,0,0" Padding="8,3" FontSize="10.5" Visibility="{Binding PodeRepor, Converter={StaticResource BooleanToVisibilityConverter}}" ToolTip="Cancelar o plano de rota que ainda não foi realizado e libertar este pedido" Click="RepordPedido_Click" VerticalAlignment="Center">
                                                 <!-- Mesma linguagem visual dos botões "AdminButtonXxx" (Themes/ModernTheme.xaml —
                                                      fundo colorido, cantos arredondados, sem contorno, escurece ao passar o rato),
                                                      só que com padding/tipo de letra mais pequenos, próprios de um botão inline
@@ -84,22 +65,20 @@
                                                      botões maiores e avulsos, e ficavam desproporcionados aqui ao lado do selo. -->
                                                 <Button.Style>
                                                     <Style TargetType="Button">
-                                                        <Setter Property="Background" Value="{StaticResource BrushAdminButtonBlue}" />
-                                                        <Setter Property="Foreground" Value="White" />
-                                                        <Setter Property="BorderThickness" Value="0" />
-                                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                                        <Setter Property="Cursor" Value="Hand" />
+                                                        <Setter Property="Background" Value="{DynamicResource BrushAdminButtonBlue}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        <Setter Property="Cursor" Value="Hand"/>
                                                         <Setter Property="Template">
                                                             <Setter.Value>
                                                                 <ControlTemplate TargetType="Button">
-                                                                    <Border Background="{TemplateBinding Background}" CornerRadius="10"
-                                                                            Padding="{TemplateBinding Padding}">
-                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                                          TextElement.Foreground="White" />
+                                                                    <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="White"/>
                                                                     </Border>
                                                                     <ControlTemplate.Triggers>
                                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                                            <Setter Property="Background" Value="{StaticResource BrushPrimary}" />
+                                                                            <Setter Property="Background" Value="{DynamicResource BrushPrimary}"/>
                                                                         </Trigger>
                                                                     </ControlTemplate.Triggers>
                                                                 </ControlTemplate>
@@ -116,9 +95,8 @@
                     </DataGrid>
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="🗺️ Calcular Rota" x:Name="BtnCalcularRota" Style="{StaticResource PrimaryButton}" Click="CalcularRota_Click" />
-                        <TextBlock x:Name="TxtEstadoCalculo" VerticalAlignment="Center" Margin="12,0,0,0"
-                                   FontSize="11" Foreground="{StaticResource BrushTextSecondary}" Visibility="Collapsed" />
+                        <Button x:Name="BtnCalcularRota" Style="{StaticResource PrimaryButton}" Click="CalcularRota_Click"><StackPanel Orientation="Horizontal"><services:Icone Nome="rota" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/><TextBlock Text="Calcular Rota" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
+                        <TextBlock x:Name="TxtEstadoCalculo" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="11" Foreground="{DynamicResource BrushTextSecondary}" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -127,41 +105,38 @@
             <Border Grid.Column="2" Style="{StaticResource CardStyle}">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="Pré-visualização da rota" Style="{StaticResource SectionTitleStyle}"
-                               FontSize="14" Margin="0,0,0,8" />
+                    <TextBlock Grid.Row="0" Text="Pré-visualização da rota" Style="{StaticResource SectionTitleStyle}" FontSize="14" Margin="0,0,0,8"/>
 
                     <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10" x:Name="PainelResumo" Visibility="Collapsed">
-                        <Border Background="#F1F5F9" CornerRadius="6" Padding="8" Margin="0,0,6,0">
+                        <Border Background="{DynamicResource BrushSurfaceAlt}" CornerRadius="6" Padding="8" Margin="0,0,6,0">
                             <StackPanel>
-                                <TextBlock x:Name="TxtResumoPedidos" Text="0" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                                <TextBlock Text="Pedidos" FontSize="10" HorizontalAlignment="Center" Foreground="{StaticResource BrushTextSecondary}" />
+                                <TextBlock x:Name="TxtResumoPedidos" Text="0" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Pedidos" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="#F1F5F9" CornerRadius="6" Padding="8" Margin="0,0,6,0">
+                        <Border Background="{DynamicResource BrushSurfaceAlt}" CornerRadius="6" Padding="8" Margin="0,0,6,0">
                             <StackPanel>
-                                <TextBlock x:Name="TxtResumoDistancia" Text="0 km" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                                <TextBlock Text="Distância" FontSize="10" HorizontalAlignment="Center" Foreground="{StaticResource BrushTextSecondary}" />
+                                <TextBlock x:Name="TxtResumoDistancia" Text="0 km" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Distância" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="#F1F5F9" CornerRadius="6" Padding="8">
+                        <Border Background="{DynamicResource BrushSurfaceAlt}" CornerRadius="6" Padding="8">
                             <StackPanel>
-                                <TextBlock x:Name="TxtResumoDuracao" Text="0h" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                                <TextBlock Text="Duração Total" FontSize="10" HorizontalAlignment="Center" Foreground="{StaticResource BrushTextSecondary}" />
+                                <TextBlock x:Name="TxtResumoDuracao" Text="0h" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Duração Total" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}"/>
                             </StackPanel>
                         </Border>
                     </UniformGrid>
 
-                    <Border x:Name="PainelAvisos" Grid.Row="2" Background="{StaticResource BrushDangerBackgroundLight}"
-                            CornerRadius="6" Padding="8" Margin="0,0,0,10" Visibility="Collapsed">
-                        <TextBlock x:Name="TxtAvisos" TextWrapping="Wrap" FontSize="11"
-                                   Foreground="{StaticResource BrushDangerTextDark}" />
+                    <Border x:Name="PainelAvisos" Grid.Row="2" Background="{DynamicResource BrushDangerBackgroundLight}" CornerRadius="6" Padding="8" Margin="0,0,0,10" Visibility="Collapsed">
+                        <TextBlock x:Name="TxtAvisos" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource BrushDangerTextDark}"/>
                     </Border>
 
                     <DataGrid x:Name="GridParagens" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
@@ -171,22 +146,21 @@
                                     <!-- A linha de regresso à sede não é uma paragem "a sério" — só o troço final de
                                          volta, por isso fica visualmente distinta (itálico, mais clara). -->
                                     <DataTrigger Binding="{Binding EhRegresso}" Value="True">
-                                        <Setter Property="FontStyle" Value="Italic" />
-                                        <Setter Property="Foreground" Value="Gray" />
+                                        <Setter Property="FontStyle" Value="Italic"/>
+                                        <Setter Property="Foreground" Value="Gray"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </DataGrid.RowStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Nº" Binding="{Binding Ordem}" Width="34" />
-                            <DataGridTextColumn Header="Escola" Binding="{Binding EscolaNome}" Width="*" />
-                            <DataGridTextColumn Header="Dist." Binding="{Binding DistanciaDesdeAnteriorKm, StringFormat={}{0:0.#} km}" Width="Auto" />
-                            <DataGridTextColumn Header="Duração" Binding="{Binding DuracaoDesdeAnteriorMinutos, StringFormat={}{0} min}" Width="Auto" />
+                            <DataGridTextColumn Header="Nº" Binding="{Binding Ordem}" Width="34"/>
+                            <DataGridTextColumn Header="Escola" Binding="{Binding EscolaNome}" Width="*"/>
+                            <DataGridTextColumn Header="Dist." Binding="{Binding DistanciaDesdeAnteriorKm, StringFormat={}{0:0.#} km}" Width="Auto"/>
+                            <DataGridTextColumn Header="Duração" Binding="{Binding DuracaoDesdeAnteriorMinutos, StringFormat={}{0} min}" Width="Auto"/>
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <Button Grid.Row="4" x:Name="BtnConfirmar" Content="✔ Confirmar e Guardar Plano (gera PDF)"
-                            Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" IsEnabled="False" Click="Confirmar_Click" />
+                    <Button Grid.Row="4" x:Name="BtnConfirmar" Content="✔ Confirmar e Guardar Plano (gera PDF)" Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" IsEnabled="False" Click="Confirmar_Click"/>
                 </Grid>
             </Border>
 
@@ -198,18 +172,15 @@
             <Border Grid.Column="4" Style="{StaticResource CardStyle}">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="Mapa da rota" Style="{StaticResource SectionTitleStyle}"
-                               FontSize="14" Margin="0,0,0,8" />
+                    <TextBlock Grid.Row="0" Text="Mapa da rota" Style="{StaticResource SectionTitleStyle}" FontSize="14" Margin="0,0,0,8"/>
 
                     <Grid Grid.Row="1">
-                        <wv2:WebView2 x:Name="MapaRota" Visibility="Collapsed" />
-                        <TextBlock x:Name="TxtMapaRotaIndisponivel" Text="Calcule a rota para ver aqui o mapa com as paragens."
-                                   TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="240"
-                                   FontSize="12" Foreground="{StaticResource BrushTextSecondary}" TextAlignment="Center" />
+                        <wv2:WebView2 x:Name="MapaRota" Visibility="Collapsed"/>
+                        <TextBlock x:Name="TxtMapaRotaIndisponivel" Text="Calcule a rota para ver aqui o mapa com as paragens." TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="240" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" TextAlignment="Center"/>
                     </Grid>
                 </Grid>
             </Border>

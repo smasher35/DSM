@@ -25,7 +25,7 @@
             </StackPanel>
 
             <!-- Linha 1: Cards KPI -->
-            <UniformGrid Grid.Row="1" Columns="3" Rows="2" Margin="0,0,0,16" Background="White">
+            <UniformGrid Grid.Row="1" Columns="3" Rows="2" Margin="0,0,0,16" Background="{DynamicResource BrushCard}">
                 <Border Style="{StaticResource CardStyle}" Margin="0,0,10,10">
                     <StackPanel>
                         <TextBlock x:Name="TxtTotalAno" Text="0" Style="{StaticResource KpiValueStyle}" />
@@ -47,21 +47,21 @@
                 <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock x:Name="TxtLocalMaisIntervencionado" Text="—" FontSize="15" FontWeight="Bold"
-                                   Foreground="{StaticResource BrushPrimary}" TextWrapping="Wrap" />
+                                   Foreground="{DynamicResource BrushPrimaryText}" TextWrapping="Wrap" />
                         <TextBlock Text="Local mais intervencionado" Style="{StaticResource KpiLabelStyle}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock x:Name="TxtCategoriaMaisUtilizada" Text="—" FontSize="15" FontWeight="Bold"
-                                   Foreground="{StaticResource BrushPrimary}" TextWrapping="Wrap" />
+                                   Foreground="{DynamicResource BrushPrimaryText}" TextWrapping="Wrap" />
                         <TextBlock Text="Categoria mais usada" Style="{StaticResource KpiLabelStyle}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource CardStyle}" Margin="0,0,0,0">
                     <StackPanel>
                         <TextBlock x:Name="TxtCategoriaMaisIntervencionada" Text="—" FontSize="15" FontWeight="Bold"
-                                   Foreground="{StaticResource BrushPrimary}" TextWrapping="Wrap" />
+                                   Foreground="{DynamicResource BrushPrimaryText}" TextWrapping="Wrap" />
                         <TextBlock Text="Categoria mais intervencionada" Style="{StaticResource KpiLabelStyle}" />
                     </StackPanel>
                 </Border>
@@ -127,7 +127,7 @@
                     <StackPanel Orientation="Horizontal">
                         <Button Content="Guardar" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Margin="0,0,8,0" />
                         <Button Content="Novo" Click="Novo_Click" Margin="0,0,8,0" />
-                        <Button Content="Eliminar" Click="Eliminar_Click" Background="#FDECEC" />
+                        <Button Content="Eliminar" Click="Eliminar_Click" Background="{DynamicResource BrushDangerBackgroundLight}" Foreground="{DynamicResource BrushDangerTextDark}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

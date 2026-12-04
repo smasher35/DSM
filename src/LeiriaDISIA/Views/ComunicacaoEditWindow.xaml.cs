@@ -18,23 +18,16 @@ public partial class ComunicacaoEditWindow : Window
     {
         InitializeComponent();
 
-        // SizeToContent cresce até caber sempre todo o conteúdo, sem deixar nenhum campo por
-        // mostrar — trava-se aqui esse crescimento no limite da área de trabalho disponível, para
-        // nunca ultrapassar o ecrã (mesmo padrão já usado em Views/PedidoEditWindow.xaml.cs).
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
-
         // Perfil Guest (Services/SessaoAtual.PodeEditar): não pode criar/editar/eliminar
         // registos - fecha-se logo a seguir a abrir, com um aviso, em vez de deixar o
         // formulário aberto só para descobrir mais tarde que não consegue gravar nada.
         if (LeiriaDISIA.Services.PermissoesService.BloquearAberturaSeGuest(this)) return;
-        // 1.2.1: tinge a barra de titulo nativa com um tom azul sobrio, consistente com a
-        // identidade da aplicacao - ver Services/TitleBarService.cs. A janela continua nativa;
-        // mover, minimizar, maximizar, fechar e o comportamento modal nao sao afetados.
-        SourceInitialized += (_, _) => TitleBarService.AplicarCorSobria(this);
 
         _existente = comunicacao;
 
-        CmbEscola.ItemsSource = App.Db.Escolas.Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
+        var escolas = App.Db.Escolas.Include(e => e.Agrupamento).Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
+        SelEscola.ItemsSource = escolas;
+        SelEscola.SelectionChanged += (_, _) => { AtualizarResumoEscola(); AtualizarPassos(); };
         CmbTipoLigacao.ItemsSource = TiposLigacao;
         CmbEstado.ItemsSource = EstadosComunicacao;
 
@@ -45,22 +38,23 @@ public partial class ComunicacaoEditWindow : Window
             .ToList();
         CmbVelocidadeFibra.ItemsSource = velocidades;
 
-        CmbTipoLigacao.SelectionChanged += (_, _) => AtualizarVisibilidadeVelocidade();
+        CmbTipoLigacao.SelectionChanged += (_, _) => { AtualizarVisibilidadeVelocidade(); AtualizarPassos(); };
+        TxtOperadora.TextChanged += (_, _) => AtualizarPassos();
 
         if (comunicacao == null)
         {
-            TxtTitulo.Text = "Nova Ligação de Comunicações";
             CmbTipoLigacao.SelectedItem = "Fibra";
             CmbEstado.SelectedItem = "Ativa";
             DpDataInstalacao.SelectedDate = DateTime.Today;
             AtualizarVisibilidadeVelocidade();
+            AtualizarPassos();
             return;
         }
 
-        TxtTitulo.Text = "Editar Ligação de Comunicações";
+        Gaveta.Titulo = "Editar Ligação de Comunicações";
         var completa = App.Db.Comunicacoes.Include(c => c.Escola).First(c => c.Id == comunicacao.Id);
 
-        CmbEscola.SelectedItem = ((List<Escola>)CmbEscola.ItemsSource).FirstOrDefault(e => e.Id == completa.EscolaId);
+        SelEscola.SelectedItem = escolas.FirstOrDefault(e => e.Id == completa.EscolaId);
         CmbTipoLigacao.Text = completa.TipoLigacao;
         CmbVelocidadeFibra.Text = completa.VelocidadeFibra;
         TxtOperadora.Text = completa.Operadora;
@@ -70,6 +64,24 @@ public partial class ComunicacaoEditWindow : Window
         CmbEstado.Text = completa.Estado;
         TxtObservacoes.Text = completa.Observacoes;
         AtualizarVisibilidadeVelocidade();
+        AtualizarPassos();
+    }
+
+    private void AtualizarPassos()
+    {
+        if (Gaveta == null) return;
+        Gaveta.PassoAtual = SelEscola.SelectedItem == null ? 1
+            : string.IsNullOrWhiteSpace(CmbTipoLigacao.Text) || string.IsNullOrWhiteSpace(TxtOperadora.Text) ? 2 : 3;
+    }
+
+    private void AtualizarResumoEscola()
+    {
+        if (SelEscola.SelectedItem is not Escola escola) return;
+        var outras = App.Db.Comunicacoes.Where(c => c.EscolaId == escola.Id && (_existente == null || c.Id != _existente.Id))
+            .Select(c => c.TipoLigacao + (c.Operadora == null ? "" : " · " + c.Operadora)).ToList();
+        SelEscola.Resumo = outras.Count == 0
+            ? "Ainda sem ligações registadas nesta escola"
+            : $"Já tem {outras.Count} ligação(ões): {string.Join(", ", outras.Take(3))}{(outras.Count > 3 ? "…" : "")}";
     }
 
     private void AtualizarVisibilidadeVelocidade()
@@ -87,7 +99,7 @@ public partial class ComunicacaoEditWindow : Window
 
     private void Guardar_Click(object sender, RoutedEventArgs e)
     {
-        if (CmbEscola.SelectedItem is not Escola escola)
+        if (SelEscola.SelectedItem is not Escola escola)
         {
             MessageBox.Show("Selecione a escola.", "Dados incompletos", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;

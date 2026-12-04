@@ -49,6 +49,7 @@ public partial class PedidosWindow : Window
             .OrderByDescending(p => p.DataPedido)
             .ToList();
         AtualizarCartoesResumo();
+        AtualizarPainelModerno();
         AplicarFiltro();
     }
 
@@ -93,19 +94,19 @@ public partial class PedidosWindow : Window
         // e o "—" sozinho parecia um erro.
         var cultura = new System.Globalization.CultureInfo("pt-PT");
         string NomeMes(DateTime d) { var n = d.ToString("MMMM", cultura); return char.ToUpper(n[0]) + n[1..]; }
-        TxtCardMediaMesRotulo.Text = $"Tempo Médio Conclusão ({NomeMes(hoje)})";
-        TxtCardMediaMesAnteriorRotulo.Text = $"Tempo Médio Conclusão ({NomeMes(hoje.AddMonths(-1))})";
+        TxtCardMediaMes.Rotulo = $"tempo médio de conclusão ({NomeMes(hoje)})";
+        TxtCardMediaMesAnterior.Rotulo = $"tempo médio de conclusão ({NomeMes(hoje.AddMonths(-1))})";
         if (pedidosDesteMes.Count == 0)
         {
             var feitosEsteMes = _todos.Count(p => p.DataPedido.Year == hoje.Year && p.DataPedido.Month == hoje.Month);
-            TxtCardMediaMesNota.Text = feitosEsteMes == 0
+            TxtCardMediaMes.Detalhe = feitosEsteMes == 0
                 ? $"Ainda não há pedidos feitos em {NomeMes(hoje).ToLower(cultura)}."
                 : $"{feitosEsteMes} pedido(s) deste mês, nenhum concluído ainda.";
-            TxtCardMediaMesNota.Visibility = Visibility.Visible;
+            TxtCardMediaMes.DetalheVisibility = Visibility.Visible;
         }
         else
         {
-            TxtCardMediaMesNota.Visibility = Visibility.Collapsed;
+            TxtCardMediaMes.DetalheVisibility = Visibility.Collapsed;
         }
 
         // Cartão de comparação (a pedido) — mesmo cálculo do mês corrente (agrupa por DATA DO
@@ -208,6 +209,39 @@ public partial class PedidosWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao gerar o relatório:\n{ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+
+    private static readonly System.Globalization.CultureInfo PtModerno = new("pt-PT");
+
+    /// <summary>v16.26: indicadores da coluna lateral (novo layout).</summary>
+    private void AtualizarPainelModerno()
+    {
+        try
+        {
+            var estados = new (string Nome, EstadoPedido Estado, string Cor)[]
+            {
+                ("Pendente", EstadoPedido.Pendente, "ambar"), ("Em andamento", EstadoPedido.EmAndamento, "azul"),
+                ("Em espera", EstadoPedido.EmEspera, "roxo"), ("Concluído", EstadoPedido.Concluido, "verde"), ("Cancelado", EstadoPedido.Cancelado, "cinza")
+            };
+            BarrasPedidosEstado.Definir(estados.Select(e => (e.Nome, (double)_todos.Count(p => p.Estado == e.Estado), e.Cor)));
+            var abertos = _todos.Where(p => p.EstaEmAberto).ToList();
+            BarrasPedidosTempo.Definir(new[]
+            {
+                ("Até 7 dias", (double)abertos.Count(p => p.DiasEmAberto <= 7), "verde"),
+                ("8 a 21 dias", (double)abertos.Count(p => p.DiasEmAberto is > 7 and <= 21), "ambar"),
+                ("Mais de 21 dias", (double)abertos.Count(p => p.DiasEmAberto > 21), "vermelho")
+            });
+            BarrasPedidosAgr.Definir(abertos
+                .GroupBy(p => p.Agrupamento?.Nome ?? p.Escola?.Agrupamento?.Nome ?? "Sem agrupamento")
+                .Select(g => (PtModerno.TextInfo.ToTitleCase(g.Key.ToLower(PtModerno)), (double)g.Count(), "azul"))
+                .OrderByDescending(g => g.Item2).Take(8));
+        }
+        catch (Exception ex)
+        {
+            // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
+            System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
         }
     }
 }

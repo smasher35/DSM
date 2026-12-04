@@ -12,11 +12,37 @@ public partial class App : Application
     /// <summary>DbContext único e partilhado, criado no arranque (aplicação de secretária, single-user).</summary>
     public static AppDbContext Db { get; private set; } = null!;
 
+    private static void AoCarregarJanela(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Window janela || !ReferenceEquals(e.OriginalSource, janela)) return;
+
+        static bool SemValorProprio(DependencyObject o, DependencyProperty p) =>
+            DependencyPropertyHelper.GetValueSource(o, p).BaseValueSource is
+                BaseValueSource.Unknown or BaseValueSource.Default or BaseValueSource.Inherited or
+                BaseValueSource.DefaultStyle or BaseValueSource.DefaultStyleTrigger;
+
+        if (SemValorProprio(janela, System.Windows.Controls.Control.ForegroundProperty))
+            janela.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextPrimary");
+        if (SemValorProprio(janela, System.Windows.Controls.Control.BackgroundProperty))
+            janela.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "BrushBackground");
+
+        // Barra de título nativa na cor do tema, em todas as janelas (antes só nas de edição).
+        Services.TitleBarService.AplicarCorSobria(janela);
+        // v16.23: janelas de diálogo maiores do que o ecrã (portáteis, escala de 125%/150%)
+        Services.LayoutEcra.AjustarAoEcra(janela);
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
         Services.ThemeService.AplicarTemaGuardado();
+
+        // v16.22: o estilo implícito "Window" do tema só se aplica à classe Window exata, não às
+        // janelas da aplicação (MainWindow, AdministracaoWindow...). Sem isto, o texto sem cor
+        // própria ficava preto por omissão do Windows — ilegível em tema escuro.
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler(AoCarregarJanela));
 
         // Inicializar pasta de avatares
         Services.AvatarService.InicializarPasta();

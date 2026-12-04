@@ -1,0 +1,156 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ======================================================================
+         v16.22 — PALETA DO TEMA ESCURO
+         Azul-marinho e turquesa, os mesmos tons do Dashboard moderno (substitui a antiga
+         paleta cinzenta "estilo Visual Studio" do DarkTheme.xaml, que deixou de existir).
+         Tem de ter exatamente as mesmas chaves que CoresClaro.xaml.
+         ====================================================================== -->
+
+    <!-- Marca -->
+    <SolidColorBrush x:Key="BrushPrimary" Color="#2563A8" />
+    <SolidColorBrush x:Key="BrushPrimaryDark" Color="#1B4C85" />
+    <SolidColorBrush x:Key="BrushPrimaryText" Color="#7CC4F5" />
+    <SolidColorBrush x:Key="BrushAccent" Color="#2AB7CA" />
+    <SolidColorBrush x:Key="BrushAccentText" Color="#04121C" />
+
+    <!-- Superfícies -->
+    <SolidColorBrush x:Key="BrushBackground" Color="#0A1222" />
+    <SolidColorBrush x:Key="BrushCard" Color="#111D33" />
+    <SolidColorBrush x:Key="BrushCardBorder" Color="#1E2B44" />
+    <SolidColorBrush x:Key="BrushSurfaceAlt" Color="#16243B" />
+    <SolidColorBrush x:Key="BrushTrack" Color="#22314D" />
+    <SolidColorBrush x:Key="BrushBorder" Color="#22314D" />
+    <SolidColorBrush x:Key="BrushNeutral" Color="#3A4A66" />
+    <SolidColorBrush x:Key="BrushSeparator" Color="#22314D" />
+
+    <!-- Texto -->
+    <SolidColorBrush x:Key="BrushHeading" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="BrushTextPrimary" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="BrushTextSecondary" Color="#A8B3C4" />
+    <SolidColorBrush x:Key="BrushTextMuted" Color="#7B8BA3" />
+
+    <!-- Estados -->
+    <SolidColorBrush x:Key="BrushSuccess" Color="#34D399" />
+    <SolidColorBrush x:Key="BrushSuccessBackground" Color="#123D27" />
+    <SolidColorBrush x:Key="BrushSuccessText" Color="#86EFAC" />
+    <SolidColorBrush x:Key="BrushWarning" Color="#FBBF24" />
+    <SolidColorBrush x:Key="BrushWarningBackground" Color="#43360F" />
+    <SolidColorBrush x:Key="BrushWarningText" Color="#FCD34D" />
+    <SolidColorBrush x:Key="BrushDanger" Color="#F87171" />
+    <SolidColorBrush x:Key="BrushDangerBackgroundLight" Color="#4A1F25" />
+    <SolidColorBrush x:Key="BrushDangerTextDark" Color="#FCA5A5" />
+    <SolidColorBrush x:Key="BrushPurple" Color="#A78BFA" />
+
+    <!-- Campos de inserção -->
+    <SolidColorBrush x:Key="BrushInputBackground" Color="#0E192C" />
+    <SolidColorBrush x:Key="BrushInputBackgroundDisabled" Color="#142036" />
+    <SolidColorBrush x:Key="BrushInputBorder" Color="#334766" />
+    <SolidColorBrush x:Key="BrushInputBorderFoco" Color="#2AB7CA" />
+
+    <!-- Chaves internas do ModernWpfUI (ver nota em App.xaml) -->
+    <SolidColorBrush x:Key="TextControlBackground" Color="#0E192C" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#122038" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0E192C" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#142036" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#334766" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#4A6285" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2AB7CA" />
+    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#22314D" />
+    <SolidColorBrush x:Key="ComboBoxBackground" Color="#0E192C" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#122038" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#0E192C" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#142036" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#334766" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#4A6285" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#2AB7CA" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#22314D" />
+
+    <!-- Barra lateral e barra de estado -->
+    <LinearGradientBrush x:Key="BrushSidebar" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#0E2142" Offset="0" />
+        <GradientStop Color="#0B1628" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BrushSidebarBorder" Color="#1E2B44" />
+    <SolidColorBrush x:Key="BrushSidebarHover" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="BrushSidebarSelected" Color="#332AB7CA" />
+    <SolidColorBrush x:Key="BrushSidebarAccent" Color="#2AB7CA" />
+    <SolidColorBrush x:Key="BrushSidebarSubtext" Color="#94A3B8" />
+    <SolidColorBrush x:Key="BrushSidebarButton" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="BrushSidebarButtonHover" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="BrushAvatarBackground" Color="#1A2740" />
+    <SolidColorBrush x:Key="BrushStatusBar" Color="#0B1628" />
+    <SolidColorBrush x:Key="BrushStatusBarText" Color="#94A3B8" />
+
+    <!-- Grelhas (DataGrid) e listas -->
+    <SolidColorBrush x:Key="BrushGridHeader" Color="#1A2B47" />
+    <SolidColorBrush x:Key="BrushGridHeaderHover" Color="#223759" />
+    <SolidColorBrush x:Key="BrushGridHeaderText" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="BrushGridHeaderBorder" Color="#0F192C" />
+    <SolidColorBrush x:Key="BrushRowHover" Color="#16263F" />
+    <SolidColorBrush x:Key="BrushRowSelected" Color="#1E4A7A" />
+    <SolidColorBrush x:Key="BrushRowSelectedText" Color="#FFFFFF" />
+
+    <!-- Botões -->
+    <SolidColorBrush x:Key="BrushButtonSoft" Color="#17294A" />
+    <SolidColorBrush x:Key="BrushButtonSoftHover" Color="#1E3560" />
+    <SolidColorBrush x:Key="BrushButtonSoftText" Color="#9CCFF5" />
+    <SolidColorBrush x:Key="BrushButtonSoftBorder" Color="#2E4A75" />
+    <SolidColorBrush x:Key="BrushPrimaryButtonHover" Color="#2AB7CA" />
+    <SolidColorBrush x:Key="BrushMenuPrincipal" Color="#2563A8" />
+    <SolidColorBrush x:Key="BrushMenuPrincipalHover" Color="#2E75B6" />
+    <SolidColorBrush x:Key="BrushMenuPrincipalPressed" Color="#1B4C85" />
+    <SolidColorBrush x:Key="BrushInfoButton" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="BrushInfoButtonHover" Color="#25486F" />
+    <SolidColorBrush x:Key="BrushInfoButtonPressed" Color="#1A3352" />
+    <SolidColorBrush x:Key="BrushInfoButtonText" Color="#CFE6FA" />
+    <SolidColorBrush x:Key="BrushReportButton" Color="#1F8A4C" />
+    <SolidColorBrush x:Key="BrushReportButtonHover" Color="#23A058" />
+    <SolidColorBrush x:Key="BrushReportButtonPressed" Color="#176B3A" />
+
+    <!-- Administração: separadores (como os separadores Ano/Mês do Dashboard) -->
+    <SolidColorBrush x:Key="BrushAdminTabBackground" Color="#142036" />
+    <SolidColorBrush x:Key="BrushAdminTabHover" Color="#1C2C48" />
+    <SolidColorBrush x:Key="BrushAdminTabText" Color="#A8B3C4" />
+    <SolidColorBrush x:Key="BrushAdminTabSelectedBackground" Color="#2AB7CA" />
+    <SolidColorBrush x:Key="BrushAdminTabSelectedText" Color="#04121C" />
+
+    <!-- Administração: botões coloridos (normal / rato por cima) — um pouco mais claros
+         do que no tema claro, para se destacarem sobre o fundo escuro -->
+    <SolidColorBrush x:Key="BrushAdminButtonBlue" Color="#2F64B0" />
+    <SolidColorBrush x:Key="BrushAdminButtonBlueHover" Color="#3A75C8" />
+    <SolidColorBrush x:Key="BrushAdminButtonGreenDark" Color="#1F8A4C" />
+    <SolidColorBrush x:Key="BrushAdminButtonGreenDarkHover" Color="#23A058" />
+    <SolidColorBrush x:Key="BrushAdminButtonLightBlue" Color="#3B82D6" />
+    <SolidColorBrush x:Key="BrushAdminButtonLightBlueHover" Color="#4A90E2" />
+    <SolidColorBrush x:Key="BrushAdminButtonPurple" Color="#7C3AED" />
+    <SolidColorBrush x:Key="BrushAdminButtonPurpleHover" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="BrushAdminButtonTeal" Color="#0E9F92" />
+    <SolidColorBrush x:Key="BrushAdminButtonTealHover" Color="#14B8A6" />
+    <SolidColorBrush x:Key="BrushAdminButtonOrange" Color="#EA580C" />
+    <SolidColorBrush x:Key="BrushAdminButtonOrangeHover" Color="#F97316" />
+    <SolidColorBrush x:Key="BrushAdminButtonRose" Color="#DB2777" />
+    <SolidColorBrush x:Key="BrushAdminButtonRoseHover" Color="#EC4899" />
+    <SolidColorBrush x:Key="BrushAdminButtonIndigo" Color="#4F46E5" />
+    <SolidColorBrush x:Key="BrushAdminButtonIndigoHover" Color="#6366F1" />
+    <SolidColorBrush x:Key="BrushButtonDanger" Color="#DC2626" />
+    <SolidColorBrush x:Key="BrushButtonDangerHover" Color="#EF4444" />
+
+    <!-- v16.23: cabeçalho ("hero") dos módulos, igual ao do Dashboard moderno -->
+    <LinearGradientBrush x:Key="BrushHero" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#0E2142" Offset="0" />
+        <GradientStop Color="#123563" Offset="0.5" />
+        <GradientStop Color="#0E5C7A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushHeroLinha" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#2AB7CA" Offset="0" />
+        <GradientStop Color="#60A5FA" Offset="0.55" />
+        <GradientStop Color="#F59E0B" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BrushHeroTexto" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="BrushHeroSubtexto" Color="#A8C4E0" />
+    <SolidColorBrush x:Key="BrushHeroIcone" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="BrushKpiIcone" Color="#16263F" />
+
+</ResourceDictionary>

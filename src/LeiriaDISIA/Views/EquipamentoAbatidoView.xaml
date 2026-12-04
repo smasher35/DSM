@@ -55,7 +55,7 @@
                     <StackPanel Orientation="Horizontal">
                         <Button Content="Guardar" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Margin="0,0,8,0" />
                         <Button Content="Novo" Click="Novo_Click" Margin="0,0,8,0" />
-                        <Button Content="Eliminar" Click="Eliminar_Click" Background="#FDECEC" />
+                        <Button Content="Eliminar" Click="Eliminar_Click" Background="{DynamicResource BrushDangerBackgroundLight}" Foreground="{DynamicResource BrushDangerTextDark}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

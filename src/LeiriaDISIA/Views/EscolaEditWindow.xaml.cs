@@ -97,6 +97,7 @@ public partial class EscolaEditWindow : Window
 
             // Escola ainda não existe, por isso não há equipamento para listar.
             GridEquipamento.Visibility = Visibility.Collapsed;
+            CartaoEscIntervencoes.Visibility = Visibility.Collapsed;
             TxtTotalEquipamento.Text = "0 equipamentos";
             TxtSemEquipamento.Text = "Grave a escola primeiro; depois de criada, o equipamento associado aparece aqui.";
             TxtSemEquipamento.Visibility = Visibility.Visible;
@@ -150,7 +151,48 @@ public partial class EscolaEditWindow : Window
         _imagemCaminhoAtual = escola.ImagemCaminho;
         CarregarImagemPreview(_imagemCaminhoAtual);
         CarregarEquipamento(escola.Id);
+        AtualizarResumoEscola(escola);
         _ = AtualizarMapaAsync();
+    }
+
+    private sealed record LinhaUltima(string Data, string Texto);
+
+    /// <summary>v16.35: números do cabeçalho (equipamento, intervenções do ano, pedidos em aberto,
+    /// distância) e o cartão de intervenções mês a mês, com as últimas três.</summary>
+    private void AtualizarResumoEscola(Escola escola)
+    {
+        try
+        {
+            var pt = new CultureInfo("pt-PT");
+            var ano = DateTime.Today.Year;
+            LayoutModerno.SetSubtitulo(HeroEscola, string.Join("  ·  ", new[]
+            {
+                escola.CodGEPE == null ? null : $"GEPE {escola.CodGEPE}",
+                App.Db.Agrupamentos.Where(a => a.Id == escola.AgrupamentoId).Select(a => a.Nome).FirstOrDefault(),
+                escola.Estado
+            }.Where(t => !string.IsNullOrWhiteSpace(t))));
+
+            KpiEscEquip.Valor = App.Db.Equipamentos.Count(eq => eq.EscolaId == escola.Id && eq.Estado != EstadosEquipamento.Abatido).ToString(pt);
+            var doAno = App.Db.Intervencoes.Where(i => i.EscolaId == escola.Id && i.Ano == ano).Select(i => i.Mes).ToList();
+            KpiEscInterv.Valor = doAno.Count.ToString(pt);
+            KpiEscPedidos.Valor = App.Db.PedidosIntervencao.Count(p => p.EscolaId == escola.Id
+                && p.Estado != EstadoPedido.Concluido && p.Estado != EstadoPedido.Cancelado).ToString(pt);
+            KpiEscDistancia.Valor = escola.DistanciaKmSede is { } km ? $"{km:0.#} km" : "—";
+
+            TxtCabecalhoIntervencoes.Text = $"Intervenções · {ano}";
+            var meses = new[] { "J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D" };
+            ColunasEscMeses.Definir(meses.Select((m, i) => (m, (double)doAno.Count(x => x == i + 1))), DateTime.Today.Month - 1, "ambar");
+
+            var ultimas = App.Db.Intervencoes.Where(i => i.EscolaId == escola.Id)
+                .OrderByDescending(i => i.Data).Take(3).ToList()
+                .Select(i => new LinhaUltima(i.Data.ToString("dd MMM", pt), i.Descricao)).ToList();
+            ListaEscUltimas.ItemsSource = ultimas;
+            TxtEscSemIntervencoes.Visibility = ultimas.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Resumo da escola: {ex.Message}");
+        }
     }
 
     /// <summary>Carrega, na coluna da direita, o equipamento informático associado a esta escola.</summary>
@@ -163,6 +205,11 @@ public partial class EscolaEditWindow : Window
             .ToList();
 
         GridEquipamento.ItemsSource = lista;
+        // v16.35: resumo por tipo (como no mockup: "Computadores 4, Monitores 3…")
+        var cores = new[] { "roxo", "azul", "turquesa", "ambar", "verde", "laranja", "rosa", "indigo" };
+        BarrasEscEquipTipo.Definir(lista.GroupBy(eq => string.IsNullOrWhiteSpace(eq.Tipo) ? "Outro" : eq.Tipo)
+            .OrderByDescending(g => g.Count()).Take(6)
+            .Select((g, i) => (g.Key, (double)g.Count(), cores[i % cores.Length])));
         TxtTotalEquipamento.Text = lista.Count == 1 ? "1 equipamento" : $"{lista.Count} equipamentos";
         TxtSemEquipamento.Visibility = lista.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         GridEquipamento.Visibility = lista.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -443,6 +490,7 @@ public partial class EscolaEditWindow : Window
         if (escola.DistanciaKmSede is { } distancia)
         {
             TxtDistanciaSede.Text = $"{distancia:0.#} km";
+            KpiEscDistancia.Valor = $"{distancia:0.#} km";
             TxtDataCalculoDistancia.Text = escola.DataUltimoCalculoDistancia is { } data
                 ? $"calculada em {data:dd/MM/yyyy HH:mm}"
                 : "";

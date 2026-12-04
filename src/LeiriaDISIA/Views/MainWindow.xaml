@@ -1,14 +1,15 @@
 <Window x:Class="LeiriaDISIA.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="clr-namespace:LeiriaDISIA.Services"
         Title="Gestão DISIA — Escolas e Intervenções | Município de Leiria"
         WindowState="Maximized"
         Icon="pack://application:,,,/Assets/app.ico"
-        Background="{StaticResource BrushBackground}"
+        Background="{DynamicResource BrushBackground}"
         FontFamily="Segoe UI">
     <DockPanel>
         <!-- Barra de Status em baixo -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource BrushPrimary}" Padding="16,5">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource BrushStatusBar}" Padding="16,5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -16,7 +17,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="DISIA Manager" FontWeight="Bold" Foreground="White" FontSize="12" VerticalAlignment="Center" />
-                <TextBlock x:Name="TxtStatusMensagem" Grid.Column="1" Text="" Foreground="#C7D8E8" FontSize="12" VerticalAlignment="Center" Margin="20,0,0,0" />
+                <TextBlock x:Name="TxtStatusMensagem" Grid.Column="1" Text="" Foreground="{DynamicResource BrushStatusBarText}" FontSize="12" VerticalAlignment="Center" Margin="20,0,0,0" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- (8.1) Centro de notificações: sino com contador de situações pendentes -->
                     <Grid Margin="0,0,20,0" VerticalAlignment="Center">
@@ -30,13 +31,13 @@
                         </Border>
                         <Popup x:Name="PopupNotificacoes" PlacementTarget="{Binding ElementName=BtnNotificacoes}"
                                Placement="Top" StaysOpen="False" AllowsTransparency="True">
-                            <Border Background="{StaticResource BrushCard}" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1"
+                            <Border Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                                     CornerRadius="8" Padding="12" MaxWidth="380" MinWidth="320">
                                 <Border.Effect>
                                     <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.3" />
                                 </Border.Effect>
                                 <StackPanel>
-                                    <TextBlock Text="Notificações" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}" Margin="0,0,0,8" />
+                                    <TextBlock Text="Notificações" FontWeight="Bold" Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,8" />
                                     <ItemsControl x:Name="ListaNotificacoes">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -49,19 +50,19 @@
                                                         <Ellipse Width="10" Height="10" Margin="0,3,8,0" VerticalAlignment="Top"
                                                                  Fill="{Binding CorHex, Converter={StaticResource HexColorToBrushConverter}}" />
                                                         <TextBlock Text="{Binding Mensagem}" TextWrapping="Wrap" MaxWidth="300"
-                                                                   Foreground="{StaticResource BrushTextPrimary}" FontSize="12" />
+                                                                   Foreground="{DynamicResource BrushTextPrimary}" FontSize="12" />
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <TextBlock x:Name="TxtSemNotificacoes" Text="✅ Sem situações pendentes de momento." FontSize="12"
-                                               Foreground="{StaticResource BrushTextSecondary}" Visibility="Collapsed" />
+                                               Foreground="{DynamicResource BrushTextSecondary}" Visibility="Collapsed" />
                                 </StackPanel>
                             </Border>
                         </Popup>
                     </Grid>
-                    <TextBlock Text="Desenvolvido por: Paulo Penicheiro" Foreground="#C7D8E8" FontSize="11" Margin="0,0,20,0" />
+                    <TextBlock Text="Desenvolvido por: Paulo Penicheiro" Foreground="{DynamicResource BrushStatusBarText}" FontSize="11" Margin="0,0,20,0" />
                     <TextBlock x:Name="TxtStatusRelogio" Text="" Foreground="White" FontSize="12" FontWeight="SemiBold" />
                 </StackPanel>
             </Grid>
@@ -74,7 +75,7 @@
             </Grid.ColumnDefinitions>
 
         <!-- Barra lateral -->
-        <Border Grid.Column="0" Background="{StaticResource BrushPrimary}">
+        <Border Grid.Column="0" Background="{DynamicResource BrushSidebar}" BorderBrush="{DynamicResource BrushSidebarBorder}" BorderThickness="0,0,1,0">
             <!-- Grid de 3 linhas (Auto/*/Auto) em vez do antigo DockPanel: garante que a linha de
                  baixo (avatar + "Terminar Sessão" + "Sair da Aplicação") tem sempre o espaço de que
                  precisa, e é a lista de navegação do meio (a única com tamanho variável, conforme o
@@ -96,7 +97,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                         <TextBlock Text="DISIA" FontSize="26" FontWeight="Bold" Foreground="White" />
-                        <TextBlock Text="Município de Leiria" FontSize="12" Foreground="{StaticResource BrushSidebarSubtext}" Margin="0,2,0,0" />
+                        <TextBlock Text="Município de Leiria" FontSize="12" Foreground="{DynamicResource BrushSidebarSubtext}" Margin="0,2,0,0" />
                     </StackPanel>
                     <Image Grid.Column="1" Source="pack://application:,,,/Assets/disia_logo.png"
                            Width="90" Height="90" VerticalAlignment="Top"
@@ -106,36 +107,36 @@
                 <ScrollViewer Grid.Row="1" Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="10,0">
                     <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButtonStyle}" IsChecked="True"
-                                 Checked="Nav_Checked" Tag="Dashboard" Content="🏠  Dashboard" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Dashboard" services:LayoutModerno.Icone="casa" Content="Dashboard" Margin="0,2" />
                     <RadioButton x:Name="NavAgrupamentos" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Agrupamentos" Content="🏫  Agrupamentos" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Agrupamentos" services:LayoutModerno.Icone="agrupamento" Content="Agrupamentos" Margin="0,2" />
                     <RadioButton x:Name="NavEscolas" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Escolas" Content="🏛️  Escolas / JI" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Escolas" services:LayoutModerno.Icone="escola" Content="Escolas / JI" Margin="0,2" />
                     <RadioButton x:Name="NavPedidos" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Pedidos" Content="📝  Pedidos de Intervenção" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Pedidos" services:LayoutModerno.Icone="pedido" Content="Pedidos de Intervenção" Margin="0,2" />
                     <RadioButton x:Name="NavIntervencoes" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Intervencoes" Content="🛠️  Intervenções" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Intervencoes" services:LayoutModerno.Icone="intervencao" Content="Intervenções" Margin="0,2" />
                     <RadioButton x:Name="NavDisia" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Disia" Content="🏢  Atividades DISIA" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Disia" services:LayoutModerno.Icone="disia" Content="Atividades DISIA" Margin="0,2" />
                     <RadioButton x:Name="NavEquipamentos" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Equipamentos" Content="💻  Equipamento Informático" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Equipamentos" services:LayoutModerno.Icone="computador" Content="Equipamento Informático" Margin="0,2" />
                     <RadioButton x:Name="NavAbatido" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Abatido" Content="🗑️  Equipamento Abatido" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Abatido" services:LayoutModerno.Icone="abatido" Content="Equipamento Abatido" Margin="0,2" />
                     <RadioButton x:Name="NavRecolhido" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Recolhido" Content="📦  Equipamento Recolhido" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Recolhido" services:LayoutModerno.Icone="recolhido" Content="Equipamento Recolhido" Margin="0,2" />
                     <RadioButton x:Name="NavComunicacoes" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Comunicacoes" Content="📡  Comunicações" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Comunicacoes" services:LayoutModerno.Icone="comunicacoes" Content="Comunicações" Margin="0,2" />
                     <RadioButton x:Name="NavContactos" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Contactos" Content="📇  Contactos" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Contactos" services:LayoutModerno.Icone="contacto" Content="Contactos" Margin="0,2" />
                     <RadioButton x:Name="NavRelatorios" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Relatorios" Content="📄  Relatórios" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Relatorios" services:LayoutModerno.Icone="relatorio" Content="Relatórios" Margin="0,2" />
                     <RadioButton x:Name="NavAdministracao" Style="{StaticResource NavButtonStyle}"
-                                 Checked="Nav_Checked" Tag="Administracao" Content="⚙️  Administração" Margin="0,2" />
+                                 Checked="Nav_Checked" Tag="Administracao" services:LayoutModerno.Icone="definicoes" Content="Administração" Margin="0,2" />
                 </StackPanel>
                 </ScrollViewer>
 
                 <StackPanel Grid.Row="2" Margin="18,10,18,18">
-                    <Separator Margin="0,0,0,10" Background="{StaticResource BrushSeparator}" />
+                    <Separator Margin="0,0,0,10" Background="{DynamicResource BrushSeparator}" />
 
                     <!-- Avatar e informações do utilizador -->
                     <Grid Margin="0,0,0,12">
@@ -146,11 +147,11 @@
 
                         <!-- Avatar Container com border circular -->
                         <Border Grid.Column="0" Width="56" Height="56" CornerRadius="28"
-                                Background="{StaticResource BrushAvatarBackground}" BorderBrush="White" BorderThickness="2"
+                                Background="{DynamicResource BrushAvatarBackground}" BorderBrush="{DynamicResource BrushSidebarAccent}" BorderThickness="2"
                                 ClipToBounds="True">
                             <Grid>
                                 <!-- Background -->
-                                <Ellipse Fill="{StaticResource BrushAvatarBackground}" />
+                                <Ellipse Fill="{DynamicResource BrushAvatarBackground}" />
                                 <!-- Imagem -->
                                 <Image x:Name="AvatarImage" 
                                        Stretch="UniformToFill"
@@ -165,18 +166,16 @@
                         <!-- Nome e perfil -->
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
                             <TextBlock x:Name="TxtUtilizadorAtual" Text="—" FontSize="13" FontWeight="SemiBold" Foreground="White" />
-                            <TextBlock x:Name="TxtPerfilAtual" Text="—" FontSize="11" Foreground="{StaticResource BrushSidebarSubtext}" Margin="0,0,0,0" />
+                            <TextBlock x:Name="TxtPerfilAtual" Text="—" FontSize="11" Foreground="{DynamicResource BrushSidebarSubtext}" Margin="0,0,0,0" />
                         </StackPanel>
                     </Grid>
 
                     <!-- Botões de ações -->
-                    <Button Content="🔑 Terminar Sessão" Click="TerminarSessao_Click" HorizontalAlignment="Stretch"
-                            Background="#E74C3C" Foreground="White" BorderBrush="Transparent" Padding="8,8" Margin="0,0,0,6"
-                            FontWeight="SemiBold" Cursor="Hand" />
-                    <Button Content="⏻ Sair da Aplicação" Click="SairAplicacao_Click" HorizontalAlignment="Stretch"
-                            Background="#C0392B" Foreground="White" BorderBrush="Transparent" Padding="8,8" Margin="0,0,0,12"
-                            FontWeight="SemiBold" Cursor="Hand" />
-                    <TextBlock x:Name="TxtVersaoApp" Text="v1.1 — 2026" FontSize="11" Foreground="{StaticResource BrushSidebarSubtext}" HorizontalAlignment="Center" Margin="0,0,0,0" />
+                    <Button Content="Terminar sessão" Click="TerminarSessao_Click" HorizontalAlignment="Stretch"
+                            Style="{StaticResource SidebarButton}" Margin="0,0,0,6" />
+                    <Button Content="Sair da aplicação" Click="SairAplicacao_Click" HorizontalAlignment="Stretch"
+                            Style="{StaticResource SidebarDangerButton}" Margin="0,0,0,12" />
+                    <TextBlock x:Name="TxtVersaoApp" Text="v1.1 — 2026" FontSize="11" Foreground="{DynamicResource BrushSidebarSubtext}" HorizontalAlignment="Center" Margin="0,0,0,0" />
                 </StackPanel>
             </Grid>
         </Border>

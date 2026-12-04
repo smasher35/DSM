@@ -1,36 +1,50 @@
-<Window x:Class="LeiriaDISIA.Views.IntervencaoQuickWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Registar Intervenção" SizeToContent="Height" Width="480" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BrushBackground}">
-    <ScrollViewer Margin="20,20,34,20" VerticalScrollBarVisibility="Auto">
-        <StackPanel>
-            <TextBlock Text="Registar Intervenção" Style="{StaticResource SectionTitleStyle}" FontSize="20" />
-
-            <TextBlock x:Name="TxtEscolaInfo" FontWeight="SemiBold" Margin="0,0,0,12" TextWrapping="Wrap" />
-
-            <TextBlock Text="Data da Intervenção" FontWeight="SemiBold" />
-            <DatePicker x:Name="DpData" Margin="0,4,0,10" />
-
-            <TextBlock Text="Descrição / Tipo de Intervenção" FontWeight="SemiBold" />
-            <TextBox x:Name="TxtDescricao" AcceptsReturn="True" Height="60" TextWrapping="Wrap" Margin="0,4,0,10" />
-
-            <TextBlock Text="Categorias envolvidas (selecione uma ou mais)" FontWeight="SemiBold" />
-            <ItemsControl x:Name="ListaCategorias" Margin="0,4,0,10" />
-
-            <TextBlock Text="Material Recolhido / Abatido (opcional)" FontWeight="SemiBold" />
-            <TextBox x:Name="TxtMaterial" Margin="0,4,0,10" />
-
-            <TextBlock Text="Estado da Intervenção" FontWeight="SemiBold" />
-            <ComboBox x:Name="CmbEstado" Margin="0,4,0,10" />
-
-            <TextBlock Text="Motivo (se pendente)" FontWeight="SemiBold" />
-            <TextBox x:Name="TxtMotivoPendente" Margin="0,4,0,16" />
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Cancelar" Click="Cancelar_Click" Margin="0,0,8,0" />
-                <Button Content="Guardar Intervenção" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" />
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:LeiriaDISIA.Services" x:Class="LeiriaDISIA.Views.IntervencaoQuickWindow" services:LayoutModerno.PainelLateral="True" Title="Registar Intervenção" Background="{DynamicResource BrushBackground}">
+    <services:PainelGaveta x:Name="Gaveta" Titulo="Registar Intervenção" Icone="intervencao" Cor="ambar" Passos="Intervenção;Categorias;Estado">
+        <services:PainelGaveta.Acoes>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Cancelar" Click="Cancelar_Click" IsCancel="True" Padding="16,8" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Padding="16,8">
+                    <StackPanel Orientation="Horizontal">
+                        <services:Icone Nome="check" FontSize="13" Margin="0,0,8,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock Text="Guardar Intervenção"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
+        </services:PainelGaveta.Acoes>
+        <StackPanel>
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="1 · Intervenção" Tag="intervencao" services:LayoutModerno.Cor="ambar">
+                <StackPanel>
+                    <services:GrelhaAdaptavel MinLarguraItem="200" MaxColunas="2" Espaco="12">
+                        <StackPanel>
+                            <TextBlock Text="Data da intervenção" Style="{StaticResource RotuloCampo}"/>
+                            <DatePicker x:Name="DpData"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Material recolhido / abatido (opcional)" Style="{StaticResource RotuloCampo}"/>
+                            <TextBox x:Name="TxtMaterial"/>
+                        </StackPanel>
+                    </services:GrelhaAdaptavel>
+                    <TextBlock Text="Descrição / tipo de intervenção" Style="{StaticResource RotuloCampo}" Margin="0,12,0,4"/>
+                    <TextBox x:Name="TxtDescricao" AcceptsReturn="True" Height="80" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" TextChanged="TxtDescricao_TextChanged"/>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="2 · Categorias envolvidas" Tag="camadas" services:LayoutModerno.Cor="roxo">
+                <StackPanel>
+                    <TextBlock Text="Selecione uma ou mais." Foreground="{DynamicResource BrushTextMuted}" FontSize="11.5" Margin="0,0,0,8"/>
+                    <WrapPanel x:Name="ListaCategorias"/>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="3 · Estado" Tag="check" services:LayoutModerno.Cor="verde">
+                <StackPanel>
+                    <services:SeletorPastilhas x:Name="CmbEstado"/>
+                    <StackPanel x:Name="PainelMotivo" Margin="0,6,0,0">
+                        <TextBlock Text="Motivo (pendente)" Style="{StaticResource RotuloCampo}"/>
+                        <TextBox x:Name="TxtMotivoPendente"/>
+                    </StackPanel>
+                </StackPanel>
+            </HeaderedContentControl>
         </StackPanel>
-    </ScrollViewer>
+    </services:PainelGaveta>
 </Window>

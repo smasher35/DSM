@@ -30,7 +30,20 @@ public partial class ContactosWindow : Window
     private void Recarregar()
     {
         _todos = App.Db.Contactos.Include(c => c.Escola).OrderBy(c => c.Nome).ToList();
+        AtualizarResumo();
+        AtualizarPainelModerno();
         AplicarFiltro();
+    }
+
+    private static readonly System.Globalization.CultureInfo Pt = new("pt-PT");
+
+    /// <summary>v16.23: cartões de resumo no topo do módulo.</summary>
+    private void AtualizarResumo()
+    {
+        TxtKpiTotal.Text = _todos.Count.ToString(Pt);
+        TxtKpiEscolas.Text = _todos.Where(c => c.EscolaId != null).Select(c => c.EscolaId).Distinct().Count().ToString(Pt);
+        TxtKpiTelemovel.Text = _todos.Count(c => !string.IsNullOrWhiteSpace(c.Telemovel)).ToString(Pt);
+        TxtKpiEmail.Text = _todos.Count(c => !string.IsNullOrWhiteSpace(c.Email)).ToString(Pt);
     }
 
     private void AplicarFiltro()
@@ -97,6 +110,26 @@ public partial class ContactosWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao gerar o relatório:\n{ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+
+    private static readonly System.Globalization.CultureInfo PtModerno = new("pt-PT");
+
+    /// <summary>v16.26: indicadores da coluna lateral (novo layout).</summary>
+    private void AtualizarPainelModerno()
+    {
+        try
+        {
+            BarrasContFuncao.Definir(_todos.GroupBy(c => string.IsNullOrWhiteSpace(c.Funcao) ? "Sem função" : c.Funcao!.Trim())
+                .Select(g => (g.Key, (double)g.Count(), "rosa")).OrderByDescending(g => g.Item2).Take(8));
+            BarrasContEscola.Definir(_todos.GroupBy(c => c.Escola?.Nome ?? c.EntidadeExterna ?? "Sem escola")
+                .Select(g => (g.Key, (double)g.Count(), "azul")).OrderByDescending(g => g.Item2).Take(8));
+        }
+        catch (Exception ex)
+        {
+            // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
+            System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
         }
     }
 }

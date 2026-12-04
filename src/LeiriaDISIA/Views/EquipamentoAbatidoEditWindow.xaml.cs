@@ -12,7 +12,6 @@ public partial class EquipamentoAbatidoEditWindow : Window
     private static readonly string[] StatusComuns = { "Abatido", "Cancelado", "Doado", "Em processo de abate", "Reciclado" };
 
     private Equipamento? _equipamentoSelecionado;
-    private List<Escola> _escolasComPlaceholder = new();
 
     public bool Sucesso { get; private set; }
 
@@ -20,55 +19,46 @@ public partial class EquipamentoAbatidoEditWindow : Window
     {
         InitializeComponent();
 
-        // SizeToContent cresce até caber sempre todo o conteúdo, sem deixar nenhum campo por
-        // mostrar — trava-se aqui esse crescimento no limite da área de trabalho disponível, para
-        // nunca ultrapassar o ecrã (mesmo padrão já usado em Views/PedidoEditWindow.xaml.cs).
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
-
         // Perfil Guest (Services/SessaoAtual.PodeEditar): não pode criar/editar/eliminar
         // registos - fecha-se logo a seguir a abrir, com um aviso, em vez de deixar o
         // formulário aberto só para descobrir mais tarde que não consegue gravar nada.
         if (LeiriaDISIA.Services.PermissoesService.BloquearAberturaSeGuest(this)) return;
-        // 1.2.1: tinge a barra de titulo nativa com um tom azul sobrio, consistente com a
-        // identidade da aplicacao - ver Services/TitleBarService.cs. A janela continua nativa;
-        // mover, minimizar, maximizar, fechar e o comportamento modal nao sao afetados.
-        SourceInitialized += (_, _) => TitleBarService.AplicarCorSobria(this);
 
         _existente = abate;
 
         var statusConfigurados = App.Db.ValoresFixos
             .Where(v => v.Grupo == GruposValorFixo.StatusAbate && v.Ativo)
-            .OrderBy(v => v.Valor)
+            .OrderBy(v => v.Ordem).ThenBy(v => v.Valor)
             .Select(v => v.Valor)
             .ToArray();
         CmbStatus.ItemsSource = statusConfigurados.Length > 0 ? statusConfigurados : StatusComuns;
 
-        // Escola em primeiro lugar: ao escolher a escola, o botão "Escolher..." abre o
-        // equipamento já filtrado/priorizado para essa escola, reduzindo o número de
-        // equipamentos a procurar (mesma lógica usada no Equipamento Recolhido).
-        var escolasDisponiveis = new List<Escola> { new() { Id = 0, Nome = "(Todas as escolas / não aplicável)" } };
-        escolasDisponiveis.AddRange(App.Db.Escolas.OrderBy(e => e.Nome));
-        _escolasComPlaceholder = escolasDisponiveis;
-        CmbEscola.ItemsSource = escolasDisponiveis;
+        // v16.31: escola primeiro (opcional); a lista do passo 2 mostra o equipamento dessa escola
+        // e "Procurar no inventário…" abre a pesquisa em todo o inventário.
+        _escolas = App.Db.Escolas.Include(e => e.Agrupamento).OrderBy(e => e.Nome).ToList();
+        SelEscola.ItemsSource = _escolas;
+        SelEscola.SelectionChanged += (_, _) => AoMudarEscola();
 
         if (abate == null)
         {
-            TxtTitulo.Text = "Registar Abate";
-            CmbEscola.SelectedIndex = 0;
             DpAbate.SelectedDate = DateTime.Today;
             CmbStatus.Text = "Abatido";
+            AtualizarPassos();
             return;
         }
 
-        TxtTitulo.Text = "Editar Registo de Abate";
+        Gaveta.Titulo = "Editar Registo de Abate";
+        TxtBotaoGuardar.Text = "Guardar";
 
         var completo = App.Db.EquipamentosAbatidos.Include(a => a.Equipamento).ThenInclude(eq => eq!.Escola)
             .First(a => a.Id == abate.Id);
 
         _equipamentoSelecionado = completo.Equipamento;
         AtualizarTextoEquipamento();
-        CmbEscola.SelectedItem = escolasDisponiveis.FirstOrDefault(e => e.Id == (_equipamentoSelecionado?.EscolaId ?? 0))
-                                 ?? escolasDisponiveis[0];
+        _aCarregar = true;
+        SelEscola.SelectedItem = _escolas.FirstOrDefault(e => e.Id == _equipamentoSelecionado?.EscolaId);
+        _aCarregar = false;
+        CarregarEquipamentoDaEscola();
         TxtEscolaOuLocal.Text = abate.EscolaOuLocal;
         TxtDescricao.Text = abate.DescricaoEquipamento;
         TxtNumeroSerie.Text = abate.NumeroSerie;
@@ -76,6 +66,72 @@ public partial class EquipamentoAbatidoEditWindow : Window
         DpAbate.SelectedDate = abate.DataAbate;
         CmbStatus.Text = abate.Status;
         TxtObservacoes.Text = abate.Observacoes;
+        AtualizarPassos();
+    }
+
+    private List<Escola> _escolas = new();
+    private bool _aCarregar;
+    private List<LinhaEquipamentoGaveta> _linhas = new();
+
+    private void AoMudarEscola()
+    {
+        if (_aCarregar) return;
+        TxtFiltroEquipamento.Text = "";
+        CarregarEquipamentoDaEscola();
+        AtualizarPassos();
+    }
+
+    private void CarregarEquipamentoDaEscola()
+    {
+        _linhas = new();
+        if (SelEscola.SelectedItem is Escola escola)
+        {
+            _linhas = App.Db.Equipamentos.Include(eq => eq.Escola).Where(eq => eq.EscolaId == escola.Id).ToList()
+                .Select(eq => eq.Estado == EstadosEquipamento.Abatido && eq.Id != _equipamentoSelecionado?.Id
+                    ? new LinhaEquipamentoGaveta { Equipamento = eq, Disponivel = false, Nota = "já abatido" }
+                    : new LinhaEquipamentoGaveta { Equipamento = eq, Nota = eq.Estado == EstadosEquipamento.EmServico ? "" : (eq.Estado ?? "").ToLowerInvariant() })
+                .OrderByDescending(l => l.Disponivel).ThenBy(l => l.Equipamento.Tipo).ThenBy(l => l.Titulo)
+                .ToList();
+            var pendentes = App.Db.EquipamentosRecolhidos.Count(r => r.Equipamento != null && r.Equipamento.EscolaId == escola.Id
+                && r.Estado != EstadosRecolha.Entregue && r.Estado != EstadosRecolha.Abatido);
+            SelEscola.Resumo = $"{_linhas.Count(l => l.Disponivel)} equipamentos em inventário"
+                               + (pendentes > 0 ? $"  ·  {pendentes} recolhido(s) na DISIA" : "");
+        }
+        AplicarFiltroEquipamento();
+    }
+
+    private void AplicarFiltroEquipamento()
+    {
+        var termo = TxtFiltroEquipamento.Text.Trim();
+        var visiveis = _linhas.Where(l => l.Corresponde(termo)).ToList();
+        _aCarregar = true;
+        ListaEquipamento.ItemsSource = visiveis;
+        ListaEquipamento.SelectedItem = visiveis.FirstOrDefault(l => l.Equipamento.Id == _equipamentoSelecionado?.Id);
+        _aCarregar = false;
+        TxtSemEquipamento.Text = SelEscola.SelectedItem == null
+            ? "Escolha a escola para ver o seu equipamento, ou procure no inventário."
+            : _linhas.Count == 0 ? "Esta escola não tem equipamento registado no inventário." : "Nenhum equipamento corresponde ao filtro.";
+        TxtSemEquipamento.Visibility = visiveis.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ListaEquipamento.Visibility = visiveis.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void TxtFiltroEquipamento_TextChanged(object sender, TextChangedEventArgs e) => AplicarFiltroEquipamento();
+
+    private void ListaEquipamento_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_aCarregar || ListaEquipamento.SelectedItem is not LinhaEquipamentoGaveta { Disponivel: true } linha) return;
+        if (linha.Equipamento.Id == _equipamentoSelecionado?.Id) return;
+        PreencherAPartirDoEquipamento(linha.Equipamento);
+    }
+
+    private void Campo_Changed(object sender, TextChangedEventArgs e) => AtualizarPassos();
+
+    private void AtualizarPassos()
+    {
+        if (Gaveta == null || TxtDescricao == null || TxtNumeroSerie == null || TxtNumeroInventario == null || SelEscola == null) return;
+        var temEquipamento = !string.IsNullOrWhiteSpace(TxtDescricao.Text)
+                             && (!string.IsNullOrWhiteSpace(TxtNumeroSerie.Text) || !string.IsNullOrWhiteSpace(TxtNumeroInventario.Text));
+        Gaveta.PassoAtual = temEquipamento ? 3 : SelEscola.SelectedItem != null || _equipamentoSelecionado != null ? 2 : 1;
     }
 
     /// <summary>Abre "Registar Abate" já com o equipamento indicado escolhido e os campos
@@ -164,42 +220,16 @@ public partial class EquipamentoAbatidoEditWindow : Window
 
     private void AtualizarTextoEquipamento()
     {
+        PainelAssociado.Visibility = _equipamentoSelecionado == null ? Visibility.Collapsed : Visibility.Visible;
         TxtEquipamentoSelecionado.Text = _equipamentoSelecionado == null
             ? ""
-            : $"{_equipamentoSelecionado.NumeroSerie} — {_equipamentoSelecionado.Tipo} {_equipamentoSelecionado.Marca} {_equipamentoSelecionado.Modelo} " +
-              $"({_equipamentoSelecionado.Escola?.Nome ?? "sem escola"})";
-    }
-
-    private void CmbEscola_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        // Mudar a escola não desfaz automaticamente o equipamento já escolhido; serve apenas
-        // para filtrar/priorizar a lista que o botão "Escolher..." vai mostrar a seguir.
-    }
-
-    /// <summary>8: campo de busca antes da dropdown de escola, tal como já usado noutros módulos —
-    /// com muitas escolas, filtrar por nome/localidade/código GEPE facilita a seleção. O item
-    /// "(Todas as escolas / não aplicável)" mantém-se sempre visível, independentemente do termo.</summary>
-    private void TxtPesquisaEscola_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        var termo = TxtPesquisaEscola.Text.Trim();
-        var placeholder = _escolasComPlaceholder[0];
-        var filtradas = string.IsNullOrWhiteSpace(termo)
-            ? _escolasComPlaceholder
-            : new[] { placeholder }.Concat(_escolasComPlaceholder.Skip(1).Where(esc =>
-                esc.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                (esc.Localidade ?? "").Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                (esc.CodGEPE?.ToString() ?? "").Contains(termo, StringComparison.OrdinalIgnoreCase))).ToList();
-
-        var selecionadaAtual = CmbEscola.SelectedItem as Escola;
-        CmbEscola.ItemsSource = filtradas;
-        CmbEscola.SelectedItem = selecionadaAtual != null && filtradas.Contains(selecionadaAtual)
-            ? selecionadaAtual : placeholder;
+            : $"Ligado ao inventário: {_equipamentoSelecionado.Tipo} {_equipamentoSelecionado.Marca} {_equipamentoSelecionado.Modelo}".TrimEnd() +
+              $"  ·  S/N {_equipamentoSelecionado.NumeroSerie ?? "—"}  ·  {_equipamentoSelecionado.Escola?.Nome ?? "sem escola"}";
     }
 
     private void EscolherEquipamento_Click(object sender, RoutedEventArgs e)
     {
-        var escolaSelecionada = CmbEscola.SelectedItem as Escola;
-        var escolaIdFiltro = escolaSelecionada is { Id: not 0 } ? escolaSelecionada.Id : (int?)null;
+        var escolaIdFiltro = SelEscola.SelectedItem?.Id;
 
         var picker = new EquipamentoPickerWindow(escolaIdFiltro) { Owner = this };
         if (picker.ShowDialog() != true || picker.EquipamentoSelecionado == null) return;
@@ -222,17 +252,12 @@ public partial class EquipamentoAbatidoEditWindow : Window
         TxtNumeroInventario.Text = _equipamentoSelecionado.NumeroInventario;
         TxtEscolaOuLocal.Text = _equipamentoSelecionado.Escola?.Nome ?? _equipamentoSelecionado.LocalNaoEscolar;
 
-        if (_equipamentoSelecionado.EscolaId != null)
-        {
-            var escolaDoEquipamento = _escolasComPlaceholder
-                .FirstOrDefault(esc => esc.Id == _equipamentoSelecionado.EscolaId);
-            if (escolaDoEquipamento != null)
-            {
-                TxtPesquisaEscola.Text = "";
-                CmbEscola.ItemsSource = _escolasComPlaceholder;
-                CmbEscola.SelectedItem = escolaDoEquipamento;
-            }
-        }
+        // Mostra a escola do equipamento e a lista dessa escola, com ele marcado.
+        _aCarregar = true;
+        SelEscola.SelectedItem = _escolas.FirstOrDefault(esc => esc.Id == _equipamentoSelecionado.EscolaId) ?? SelEscola.SelectedItem;
+        _aCarregar = false;
+        CarregarEquipamentoDaEscola();
+        AtualizarPassos();
     }
 
     private void Cancelar_Click(object sender, RoutedEventArgs e)

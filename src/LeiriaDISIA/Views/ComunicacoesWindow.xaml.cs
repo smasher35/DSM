@@ -43,7 +43,25 @@ public partial class ComunicacoesWindow : Window
             query = query.Where(c => !c.Integrado);
 
         _todas = query.OrderBy(c => c.Escola!.Nome).ToList();
+        AtualizarResumo();
+        AtualizarPainelModerno();
         AplicarFiltro();
+    }
+
+    private static readonly System.Globalization.CultureInfo Pt = new("pt-PT");
+
+    /// <summary>v16.23: cartões de resumo no topo do módulo.</summary>
+    private void AtualizarResumo()
+    {
+        // Sempre sobre TODAS as ligações, independentemente da opção "apenas não integrados".
+        var todas = App.Db.Comunicacoes.AsNoTracking().ToList();
+        TxtKpiTotal.Text = todas.Count.ToString(Pt);
+        var integradas = todas.Count(c => c.Integrado);
+        TxtKpiIntegradas.Text = todas.Count == 0 ? "0" : $"{integradas} ({integradas * 100.0 / todas.Count:0}%)";
+        TxtKpiNaoIntegradas.Text = (todas.Count - integradas).ToString(Pt);
+        TxtKpiFibra.Text = todas.Count(c => (c.TipoLigacao ?? "").Contains("Fibra", StringComparison.OrdinalIgnoreCase)).ToString(Pt);
+        TxtKpiOperadoras.Text = todas.Select(c => c.Operadora?.Trim()).Where(o => !string.IsNullOrEmpty(o))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count().ToString(Pt);
     }
 
     private void AplicarFiltro()
@@ -112,6 +130,27 @@ public partial class ComunicacoesWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao gerar o relatório:\n{ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+
+    private static readonly System.Globalization.CultureInfo PtModerno = new("pt-PT");
+
+    /// <summary>v16.26: indicadores da coluna lateral (novo layout).</summary>
+    private void AtualizarPainelModerno()
+    {
+        try
+        {
+            var todas = App.Db.Comunicacoes.AsNoTracking().ToList();
+            BarrasComOperadora.Definir(todas.GroupBy(c => string.IsNullOrWhiteSpace(c.Operadora) ? "Sem operadora" : c.Operadora!.Trim())
+                .Select(g => (g.Key, (double)g.Count(), "indigo")).OrderByDescending(g => g.Item2).Take(8));
+            BarrasComTipo.Definir(todas.GroupBy(c => string.IsNullOrWhiteSpace(c.TipoLigacao) ? "Outro" : c.TipoLigacao)
+                .Select(g => (g.Key, (double)g.Count(), "turquesa")).OrderByDescending(g => g.Item2));
+        }
+        catch (Exception ex)
+        {
+            // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
+            System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
         }
     }
 }

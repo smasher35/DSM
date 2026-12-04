@@ -1,38 +1,60 @@
-<Window x:Class="LeiriaDISIA.Views.ContactoEditWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Contacto" SizeToContent="Height" Width="440" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BrushBackground}">
-    <StackPanel Margin="20">
-        <TextBlock x:Name="TxtTitulo" Text="Novo Contacto" Style="{StaticResource SectionTitleStyle}" FontSize="18" />
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:LeiriaDISIA.Services" x:Class="LeiriaDISIA.Views.ContactoEditWindow" services:LayoutModerno.PainelLateral="True" Title="Contacto" Background="{DynamicResource BrushBackground}">
+    <services:PainelGaveta x:Name="Gaveta" Titulo="Novo Contacto" Icone="contacto" Cor="rosa" Passos="Pessoa;Escola ou entidade;Contactos"
+                           Subtitulo="Pessoa de contacto numa escola ou numa entidade externa"
+                           Dica="Só o nome é obrigatório; os restantes campos são opcionais.">
+        <services:PainelGaveta.Acoes>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Cancelar" Click="Cancelar_Click" IsCancel="True" Padding="16,8" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Padding="16,8">
+                    <StackPanel Orientation="Horizontal">
+                        <services:Icone Nome="check" FontSize="13" Margin="0,0,8,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock Text="Guardar"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </services:PainelGaveta.Acoes>
+        <StackPanel>
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="1 · Pessoa" Tag="contacto" services:LayoutModerno.Cor="rosa">
+                <services:GrelhaAdaptavel MinLarguraItem="220" MaxColunas="2" Espaco="12">
+                    <StackPanel>
+                        <TextBlock Text="Nome" Style="{StaticResource RotuloCampo}"/>
+                        <TextBox x:Name="TxtNome" TextChanged="Campo_Changed"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Função" Style="{StaticResource RotuloCampo}"/>
+                        <TextBox x:Name="TxtFuncao"/>
+                    </StackPanel>
+                </services:GrelhaAdaptavel>
+            </HeaderedContentControl>
 
-        <TextBlock Text="Nome" FontWeight="SemiBold" />
-        <TextBox x:Name="TxtNome" Margin="0,4,0,10" />
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="2 · Escola ou entidade" Tag="escola" services:LayoutModerno.Cor="turquesa">
+                <StackPanel>
+                    <services:SeletorEscola x:Name="SelEscola" TextoSemEscola="Opcional — deixe por escolher se o contacto não pertencer a uma escola."/>
+                    <TextBlock Text="Entidade externa" Style="{StaticResource RotuloCampo}" Margin="0,12,0,4"/>
+                    <TextBox x:Name="TxtEntidadeExterna" TextChanged="Campo_Changed"/>
+                </StackPanel>
+            </HeaderedContentControl>
 
-        <TextBlock Text="Escola (opcional)" FontWeight="SemiBold" />
-        <ComboBox x:Name="CmbEscola" DisplayMemberPath="Nome" Margin="0,4,0,10" />
-
-        <TextBlock Text="Entidade Externa" FontWeight="SemiBold" />
-        <TextBox x:Name="TxtEntidadeExterna" Margin="0,4,0,10" />
-
-        <TextBlock Text="Função" FontWeight="SemiBold" />
-        <TextBox x:Name="TxtFuncao" Margin="0,4,0,10" />
-
-        <TextBlock Text="Telefone" FontWeight="SemiBold" />
-        <TextBox x:Name="TxtTelefone" Margin="0,4,0,10" />
-
-        <TextBlock Text="Telemóvel" FontWeight="SemiBold" />
-        <TextBox x:Name="TxtTelemovel" Margin="0,4,0,10" />
-
-        <TextBlock Text="Email" FontWeight="SemiBold" />
-        <TextBox x:Name="TxtEmail" Margin="0,4,0,10" />
-
-        <TextBlock Text="Observações" FontWeight="SemiBold" />
-        <TextBox x:Name="TxtObservacoes" AcceptsReturn="True" Height="60" TextWrapping="Wrap" Margin="0,4,0,20" />
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Cancelar" Click="Cancelar_Click" Margin="0,20,5,0" />
-            <Button Content="Guardar" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" VerticalAlignment="Bottom" />
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="3 · Contactos" Tag="telefone" services:LayoutModerno.Cor="verde">
+                <StackPanel>
+                    <services:GrelhaAdaptavel MinLarguraItem="160" MaxColunas="3" Espaco="12">
+                        <StackPanel>
+                            <TextBlock Text="Telefone" Style="{StaticResource RotuloCampo}"/>
+                            <TextBox x:Name="TxtTelefone"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Telemóvel" Style="{StaticResource RotuloCampo}"/>
+                            <TextBox x:Name="TxtTelemovel"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Email" Style="{StaticResource RotuloCampo}"/>
+                            <TextBox x:Name="TxtEmail"/>
+                        </StackPanel>
+                    </services:GrelhaAdaptavel>
+                    <TextBlock Text="Observações" Style="{StaticResource RotuloCampo}" Margin="0,12,0,4"/>
+                    <TextBox x:Name="TxtObservacoes" AcceptsReturn="True" Height="70" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+            </HeaderedContentControl>
         </StackPanel>
-    </StackPanel>
+    </services:PainelGaveta>
 </Window>

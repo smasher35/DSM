@@ -33,7 +33,22 @@ public partial class EquipamentoAbatidoWindow : Window
     {
         _todos = App.Db.EquipamentosAbatidos.Include(a => a.Equipamento)
             .OrderByDescending(a => a.DataAbate).ToList();
+        AtualizarResumo();
+        AtualizarPainelModerno();
         AplicarFiltro();
+    }
+
+    private static readonly System.Globalization.CultureInfo Pt = new("pt-PT");
+
+    /// <summary>v16.23: cartões de resumo no topo do módulo.</summary>
+    private void AtualizarResumo()
+    {
+        var hoje = DateTime.Today;
+        TxtKpiTotal.Text = _todos.Count.ToString(Pt);
+        TxtKpiAno.Text = _todos.Count(a => a.DataAbate.Year == hoje.Year).ToString(Pt);
+        TxtKpiMes.Text = _todos.Count(a => a.DataAbate.Year == hoje.Year && a.DataAbate.Month == hoje.Month).ToString(Pt);
+        TxtKpiMes.Rotulo = $"Abatidos em {hoje.ToString("MMMM", Pt)}";
+        TxtKpiUltimo.Text = _todos.Count == 0 ? "—" : _todos.Max(a => a.DataAbate).ToString("dd-MM-yyyy", Pt);
     }
 
     private void AplicarFiltro()
@@ -102,6 +117,29 @@ public partial class EquipamentoAbatidoWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao gerar o relatório:\n{ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+
+    private static readonly System.Globalization.CultureInfo PtModerno = new("pt-PT");
+
+    /// <summary>v16.26: indicadores da coluna lateral (novo layout).</summary>
+    private void AtualizarPainelModerno()
+    {
+        try
+        {
+            var anos = _todos.Select(a => a.DataAbate.Year).Distinct().OrderBy(a => a).TakeLast(6).ToList();
+            ColunasAbatesAnos.Definir(anos.Select(a => (a.ToString(), (double)_todos.Count(x => x.DataAbate.Year == a))),
+                destaque: anos.IndexOf(DateTime.Today.Year), cor: "vermelho");
+            BarrasAbatesEstado.Definir(_todos.GroupBy(a => string.IsNullOrWhiteSpace(a.Status) ? "Sem estado" : a.Status)
+                .Select(g => (g.Key, (double)g.Count(), "ambar")).OrderByDescending(g => g.Item2));
+            BarrasAbatesTipo.Definir(_todos.GroupBy(a => a.Equipamento?.Tipo ?? "Não associado")
+                .Select(g => (g.Key, (double)g.Count(), "roxo")).OrderByDescending(g => g.Item2).Take(8));
+        }
+        catch (Exception ex)
+        {
+            // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
+            System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
         }
     }
 }

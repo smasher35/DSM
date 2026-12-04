@@ -10,8 +10,8 @@ namespace LeiriaDISIA.Services;
 /// <summary>
 /// Guarda e repõe, entre sessões, a largura das colunas de todos os DataGrids da aplicação.
 ///
-/// Ativado globalmente através de um Setter no Style de DataGrid dos temas (ModernTheme.xaml /
-/// DarkTheme.xaml), pelo que nenhuma janela precisa de código extra para beneficiar disto.
+/// Ativado globalmente através de um Setter no Style de DataGrid do tema (ModernTheme.xaml),
+/// pelo que nenhuma janela precisa de código extra para beneficiar disto.
 ///
 /// Comportamento:
 ///  - Ao abrir uma janela, se existir uma largura gravada para uma coluna, essa largura é

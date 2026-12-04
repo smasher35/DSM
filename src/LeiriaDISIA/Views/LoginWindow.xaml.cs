@@ -11,25 +11,47 @@ public partial class LoginWindow : Window
     {
         InitializeComponent();
 
-        // Força o tema claro para a janela de login (independentemente do tema global)
-        // Remove qualquer dicionário de tema que possa ter herdado
-        var dicionarios = Resources.MergedDictionaries;
-        for (var i = dicionarios.Count - 1; i >= 0; i--)
+        // A janela de login usa sempre o tema claro, seja qual for o tema global: a paleta clara
+        // é carregada só nesta janela e tem prioridade sobre a da aplicação (v16.22).
+        Resources.MergedDictionaries.Add(ThemeService.CriarPaleta(TemaAplicacao.Claro));
+
+        // v16.34: as credenciais iniciais (admin / admin123) só aparecem numa base de dados nova —
+        // quando a única conta é a inicial e nunca foi usada. Depois do primeiro acesso, ou logo
+        // que exista outra conta, deixam de ser mostradas.
+        try
         {
-            var origem = dicionarios[i].Source?.OriginalString ?? "";
-            if (origem.EndsWith("ModernTheme.xaml") || origem.EndsWith("DarkTheme.xaml"))
-                dicionarios.RemoveAt(i);
+            var contas = App.Db.Usuarios.Take(2).ToList();
+            PainelCredenciaisIniciais.Visibility = contas.Count == 1 && contas[0].NomeUtilizador == "admin" && contas[0].UltimoLogin == null
+                ? Visibility.Visible : Visibility.Collapsed;
         }
+        catch { PainelCredenciaisIniciais.Visibility = Visibility.Collapsed; }
 
-        // Adiciona apenas o tema claro
-        var lightThemeDictionary = new ResourceDictionary
-        {
-            Source = new Uri("Themes/ModernTheme.xaml", UriKind.Relative)
-        };
-        dicionarios.Add(lightThemeDictionary);
+        var versao = AppSettingsService.VersaoApp;
+        TxtVersao.Text = string.IsNullOrWhiteSpace(versao) ? "" : versao;
 
-        TxtUtilizador.Focus();
+        TxtUtilizador.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; FocarPassword(); } };
+        Loaded += (_, _) => { TxtUtilizador.Focus(); AtualizarCapsLock(); };
     }
+
+    private void FocarPassword()
+    {
+        if (TxtPasswordVisivel.Visibility == Visibility.Visible) TxtPasswordVisivel.Focus();
+        else TxtPassword.Focus();
+    }
+
+    private void Janela_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // Sem barra de título: arrasta-se a janela clicando em qualquer zona vazia.
+        if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch (InvalidOperationException) { } }
+    }
+
+    private void Minimizar_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Fechar_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Campo_KeyUp(object sender, KeyEventArgs e) => AtualizarCapsLock();
+
+    private void AtualizarCapsLock() =>
+        AvisoCapsLock.Visibility = Keyboard.IsKeyToggled(Key.CapsLock) ? Visibility.Visible : Visibility.Collapsed;
 
     private void TxtPassword_KeyDown(object sender, KeyEventArgs e)
     {
@@ -51,7 +73,7 @@ public partial class LoginWindow : Window
             TxtPasswordVisivel.Visibility = Visibility.Visible;
             TxtPasswordVisivel.Focus();
             TxtPasswordVisivel.CaretIndex = TxtPasswordVisivel.Text.Length;
-            BtnMostrarPassword.Content = "🙈";
+            IconeOlho.Text = "\uED1A"; // olho riscado
             BtnMostrarPassword.ToolTip = "Ocultar palavra-passe";
         }
         else
@@ -60,7 +82,7 @@ public partial class LoginWindow : Window
             TxtPasswordVisivel.Visibility = Visibility.Collapsed;
             TxtPassword.Visibility = Visibility.Visible;
             TxtPassword.Focus();
-            BtnMostrarPassword.Content = "👁";
+            IconeOlho.Text = "\uE7B3"; // olho
             BtnMostrarPassword.ToolTip = "Mostrar palavra-passe";
         }
     }
@@ -72,7 +94,7 @@ public partial class LoginWindow : Window
 
     private void Entrar_Click(object sender, RoutedEventArgs e)
     {
-        TxtErro.Visibility = Visibility.Collapsed;
+        PainelErro.Visibility = Visibility.Collapsed;
 
         var nomeUtilizador = TxtUtilizador.Text.Trim();
         var password = ObterPassword();
@@ -150,6 +172,6 @@ public partial class LoginWindow : Window
     private void MostrarErro(string mensagem)
     {
         TxtErro.Text = mensagem;
-        TxtErro.Visibility = Visibility.Visible;
+        PainelErro.Visibility = Visibility.Visible;
     }
 }

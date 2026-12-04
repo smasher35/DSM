@@ -1,76 +1,59 @@
-<Window x:Class="LeiriaDISIA.Views.ComunicacaoEditWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Ligação de Comunicações" SizeToContent="Height" Width="800" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BrushBackground}" MinHeight="440" MinWidth="740">
-    <ScrollViewer Margin="24" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <TextBlock x:Name="TxtTitulo" Grid.Row="0" Text="Nova Ligação de Comunicações" Style="{StaticResource SectionTitleStyle}"
-                       FontSize="18" Margin="0,0,0,16" />
-
-            <!-- Conteúdo principal em 2 colunas (modo paisagem) -->
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="28" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Coluna 1 -->
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="Escola" FontWeight="SemiBold" />
-                    <ComboBox x:Name="CmbEscola" DisplayMemberPath="Nome" Margin="0,4,0,12" Padding="6,5" />
-
-                    <TextBlock Text="Tipo de Ligação" FontWeight="SemiBold" />
-                    <ComboBox x:Name="CmbTipoLigacao" IsEditable="True" Margin="0,4,0,12" Padding="6,5" />
-
-                    <TextBlock x:Name="TxtVelocidadeLabel" Text="Velocidade de Fibra" FontWeight="SemiBold" />
-                    <ComboBox x:Name="CmbVelocidadeFibra" IsEditable="True" Margin="0,4,0,12" Padding="6,5" />
-
-                    <TextBlock Text="Operadora" FontWeight="SemiBold" />
-                    <TextBox x:Name="TxtOperadora" Margin="0,4,0,0" Padding="6,5" />
-                </StackPanel>
-
-                <!-- Coluna 2 -->
-                <StackPanel Grid.Column="2">
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="Nº Contrato" FontWeight="SemiBold" />
-                            <TextBox x:Name="TxtNumeroContrato" Margin="0,4,0,0" Padding="6,5" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Data de Instalação" FontWeight="SemiBold" />
-                            <DatePicker x:Name="DpDataInstalacao" Margin="0,4,0,0" Padding="6,5" />
-                        </StackPanel>
-                    </Grid>
-
-                    <CheckBox x:Name="ChkIntegrado" Content="Já integrado na rede/gestão da DISIA" Margin="0,0,0,12" />
-
-                    <TextBlock Text="Estado" FontWeight="SemiBold" />
-                    <ComboBox x:Name="CmbEstado" IsEditable="True" Margin="0,4,0,12" Padding="6,5" />
-
-                    <TextBlock Text="Observações" FontWeight="SemiBold" />
-                    <TextBox x:Name="TxtObservacoes" AcceptsReturn="True" Height="80" TextWrapping="Wrap"
-                             VerticalScrollBarVisibility="Auto" Margin="0,4,0,0" Padding="6,5" />
-                </StackPanel>
-            </Grid>
-
-            <!-- Rodapé com ações -->
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <Button Content="Cancelar" Click="Cancelar_Click" Margin="0,0,8,0" Padding="16,8" Height="37" />
-                <Button Content="Guardar" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Padding="16,8,16,8" Margin="0,0,8,0" Width="80" Height="37" />
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:LeiriaDISIA.Services" x:Class="LeiriaDISIA.Views.ComunicacaoEditWindow" services:LayoutModerno.PainelLateral="True" Title="Ligação de Comunicações" Background="{DynamicResource BrushBackground}">
+    <services:PainelGaveta x:Name="Gaveta" Titulo="Nova Ligação de Comunicações" Icone="comunicacoes" Cor="indigo" Passos="Escola;Ligação;Contrato e estado"
+                           Subtitulo="Operadora, tipo de ligação e integração na rede"
+                           Dica="A velocidade só se aplica a ligações de fibra.">
+        <services:PainelGaveta.Acoes>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Cancelar" Click="Cancelar_Click" IsCancel="True" Padding="16,8" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Padding="16,8">
+                    <StackPanel Orientation="Horizontal">
+                        <services:Icone Nome="check" FontSize="13" Margin="0,0,8,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock Text="Guardar"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
-        </Grid>
-    </ScrollViewer>
+        </services:PainelGaveta.Acoes>
+        <StackPanel>
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="1 · Escola" Tag="escola" services:LayoutModerno.Cor="turquesa">
+                <services:SeletorEscola x:Name="SelEscola"/>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="2 · Ligação" Tag="comunicacoes" services:LayoutModerno.Cor="indigo">
+                <StackPanel>
+                    <TextBlock Text="Tipo de ligação" Style="{StaticResource RotuloCampo}" Margin="0,0,0,6"/>
+                    <services:SeletorPastilhas x:Name="CmbTipoLigacao"/>
+                    <services:GrelhaAdaptavel MinLarguraItem="200" MaxColunas="2" Espaco="12" Margin="0,6,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtVelocidadeLabel" Text="Velocidade de fibra" Style="{StaticResource RotuloCampo}"/>
+                            <ComboBox x:Name="CmbVelocidadeFibra" IsEditable="True"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Operadora" Style="{StaticResource RotuloCampo}"/>
+                            <TextBox x:Name="TxtOperadora"/>
+                        </StackPanel>
+                    </services:GrelhaAdaptavel>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="3 · Contrato e estado" Tag="camadas" services:LayoutModerno.Cor="verde">
+                <StackPanel>
+                    <services:GrelhaAdaptavel MinLarguraItem="200" MaxColunas="2" Espaco="12">
+                        <StackPanel>
+                            <TextBlock Text="N.º de contrato" Style="{StaticResource RotuloCampo}"/>
+                            <TextBox x:Name="TxtNumeroContrato"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Data de instalação" Style="{StaticResource RotuloCampo}"/>
+                            <DatePicker x:Name="DpDataInstalacao"/>
+                        </StackPanel>
+                    </services:GrelhaAdaptavel>
+                    <CheckBox x:Name="ChkIntegrado" Content="Já integrado na rede/gestão da DISIA" Margin="0,12,0,10" Style="{StaticResource Interruptor}"/>
+                    <TextBlock Text="Estado" Style="{StaticResource RotuloCampo}" Margin="0,0,0,6"/>
+                    <services:SeletorPastilhas x:Name="CmbEstado"/>
+                    <TextBlock Text="Observações" Style="{StaticResource RotuloCampo}" Margin="0,6,0,4"/>
+                    <TextBox x:Name="TxtObservacoes" AcceptsReturn="True" Height="70" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+            </HeaderedContentControl>
+        </StackPanel>
+    </services:PainelGaveta>
 </Window>

@@ -46,7 +46,7 @@ public partial class EquipamentosWindow : Window
         // sempre espaço a sério para a lista de equipamento por baixo, com o cabeçalho a ganhar
         // scroll próprio se não couber tudo. Em monitores normais/grandes, o cabeçalho cabe
         // confortavelmente dentro desse teto e continua a aparecer por completo, sem scroll.
-        ScrollCabecalho.MaxHeight = Math.Max(280, SystemParameters.WorkArea.Height * 0.5);
+// v16.26: ScrollCabecalho.MaxHeight = Math.Max(280, SystemParameters.WorkArea.Height * 0.5);
 
         // Modo Compacto (Administração → Aparência): troca os 3 gauges grandes por 3 barras finas
         // no painel "Distribuição por Obsolescência" — os gauges (140x140 cada) são o maior
@@ -87,6 +87,7 @@ public partial class EquipamentosWindow : Window
 
         Grid.ItemsSource = _visiveis;
         AtualizarResumo(_visiveis);
+        AtualizarPainelModerno();
     }
 
     /// <summary>Atualiza o painel de resumo acima da DataGrid (cartões com totais dos principais
@@ -240,9 +241,8 @@ public partial class EquipamentosWindow : Window
                 painel.Children.Add(gauge);
                 painel.Children.Add(new TextBlock
                 {
-                    Text = $"{parcela} / {total}", FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                    Foreground = (Brush)FindResource("BrushTextSecondary")
-                });
+                    Text = $"{parcela} / {total}", FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center
+                }.ComCor(TextBlock.ForegroundProperty, "BrushTextSecondary"));
                 painelDestino.Children.Add(painel);
             }
         }
@@ -270,7 +270,7 @@ public partial class EquipamentosWindow : Window
         var percentagem = total == 0 ? 0 : parcela * 100.0 / total;
         var barraContainer = new WpfGrid { Height = 6, Margin = new Thickness(8, 0, 8, 0) };
         WpfGrid.SetColumn(barraContainer, 1);
-        barraContainer.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)), CornerRadius = new CornerRadius(3) });
+        barraContainer.Children.Add(new Border { CornerRadius = new CornerRadius(3) }.ComCor(Border.BackgroundProperty, "BrushTrack"));
         var barraInterna = new WpfGrid();
         barraInterna.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(percentagem, GridUnitType.Star) });
         barraInterna.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - percentagem, GridUnitType.Star) });
@@ -286,8 +286,7 @@ public partial class EquipamentosWindow : Window
         var txtValor = new TextBlock
         {
             Text = $"{parcela} / {total}", FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80))
-        };
+        }.ComCor(TextBlock.ForegroundProperty, "BrushTextSecondary");
         WpfGrid.SetColumn(txtValor, 2);
 
         linha.Children.Add(txtNome);
@@ -485,5 +484,28 @@ public partial class EquipamentosWindow : Window
     {
         var janela = new ModelosEquipamentoWindow { Owner = this };
         janela.ShowDialog();
+    }
+
+
+    private static readonly System.Globalization.CultureInfo PtModerno = new("pt-PT");
+
+    /// <summary>v16.26: indicadores da coluna lateral (novo layout).</summary>
+    private void AtualizarPainelModerno()
+    {
+        try
+        {
+            var cores = new[] { "roxo", "azul", "turquesa", "ambar", "indigo", "rosa", "verde", "laranja" };
+            BarrasEquipTipo.Definir(_visiveis.GroupBy(e => string.IsNullOrWhiteSpace(e.Tipo) ? "Outro" : e.Tipo!.Trim())
+                .Select(g => (Nome: g.Key, Total: (double)g.Count())).OrderByDescending(g => g.Total).Take(10)
+                .Select((g, i) => (g.Nome, g.Total, cores[i % cores.Length])));
+            BarrasEquipAgr.Definir(_visiveis.GroupBy(e => e.Escola?.Agrupamento?.Nome ?? (e.Escola == null ? "Fora das escolas" : "Sem agrupamento"))
+                .Select(g => (PtModerno.TextInfo.ToTitleCase(g.Key.ToLower(PtModerno)), (double)g.Count(), "azul"))
+                .OrderByDescending(g => g.Item2).Take(10));
+        }
+        catch (Exception ex)
+        {
+            // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
+            System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
+        }
     }
 }

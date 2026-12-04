@@ -34,7 +34,7 @@
         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,18">
             <StackPanel>
                 <TextBlock Text="Cópia de Segurança (Backup)" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
-                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10"
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10"
                            Text="Cria uma cópia integral do ficheiro de base de dados atual, num local à sua escolha. Recomenda-se fazer um backup regularmente." />
                 <Button Content="Fazer Backup Agora" Style="{StaticResource PrimaryButton}" Click="Backup_Click" Padding="16,10" HorizontalAlignment="Left" />
             </StackPanel>
@@ -44,10 +44,10 @@
         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,18">
             <StackPanel>
                 <TextBlock Text="Restaurar Backup" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
-                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10"
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10"
                            Text="Substitui todos os dados atuais pelos de um ficheiro de backup previamente guardado. Esta ação não pode ser desfeita." />
                 <Button Content="Restaurar a partir de um ficheiro..." Click="Restaurar_Click" Padding="16,10" HorizontalAlignment="Left"
-                        Background="#FEF3C7" Foreground="Black" />
+                        Background="{DynamicResource BrushWarningBackground}" Foreground="{DynamicResource BrushWarningText}" />
             </StackPanel>
         </Border>
 
@@ -56,13 +56,13 @@
              separador "📧 Email (SMTP)", que é o local realmente acessível a partir do menu. -->
 
         <!-- Apagar tudo -->
-        <Border Style="{StaticResource CardStyle}" BorderBrush="{StaticResource BrushDanger}" BorderThickness="1.5">
+        <Border Style="{StaticResource CardStyle}" BorderBrush="{DynamicResource BrushDanger}" BorderThickness="1.5">
             <StackPanel>
-                <TextBlock Text="Zona de Perigo" Style="{StaticResource SectionTitleStyle}" FontSize="16" Foreground="{StaticResource BrushDanger}" />
-                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10"
+                <TextBlock Text="Zona de Perigo" Style="{StaticResource SectionTitleStyle}" FontSize="16" Foreground="{DynamicResource BrushDanger}" />
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10"
                            Text="Apaga permanentemente TODOS os dados da aplicação: agrupamentos, escolas, pedidos, intervenções, atividades da DISIA, equipamentos, abates e contactos. Recomenda-se fazer um backup antes de continuar." />
                 <Button Content="Apagar Toda a Base de Dados" Click="ApagarTudo_Click" Padding="16,10" HorizontalAlignment="Left"
-                        Background="{StaticResource BrushDanger}" Foreground="White" FontWeight="Bold" />
+                        Background="{DynamicResource BrushDanger}" Foreground="White" FontWeight="Bold" />
             </StackPanel>
         </Border>
     </StackPanel>

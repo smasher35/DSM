@@ -34,6 +34,12 @@ public partial class RelatoriosWindow : Window
         TxtEmail.Text = "paulo@cm-leiria.pt";
 
         CmbAnoMes_SelectionChanged(this, null!);
+
+        // v16.35: todos os relatórios num só ecrã — números do cabeçalho.
+        var porTema = GrelhaTemas.Children.OfType<HeaderedContentControl>()
+            .Sum(c => (c.Content as System.Windows.Controls.Panel)?.Children.Count ?? 0);
+        KpiRelDisponiveis.Valor = (porTema + 2).ToString(); // + relatório mensal e relatório anual
+        KpiRelTemas.Valor = GrelhaTemas.Children.Count.ToString();
     }
 
     /// <summary>Sempre que o Ano ou o Mês mudam, a secção "PDF Profissional" arranca sempre em
@@ -45,6 +51,9 @@ public partial class RelatoriosWindow : Window
     private void CmbAnoMes_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (CmbAno.SelectedItem is not int ano || CmbMes.SelectedIndex < 0) return;
+
+        if (KpiRelPeriodo != null)
+            KpiRelPeriodo.Valor = $"{NomesMeses[CmbMes.SelectedIndex][..3]} {ano}";
 
         TxtTotalTipificacao.Text = "";
         TxtTotalEstadoTickets.Text = "";

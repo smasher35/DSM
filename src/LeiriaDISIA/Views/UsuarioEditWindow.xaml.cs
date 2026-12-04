@@ -135,19 +135,21 @@ public partial class UsuarioEditWindow : Window
         var cor = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(
             PasswordPolicy.CorParaNivel(resultado.TotalCumpridas));
         var brush = new System.Windows.Media.SolidColorBrush(cor);
-        var vazio = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E5E7EB"));
-
         var segmentos = new[] { SegBar1, SegBar2, SegBar3, SegBar4, SegBar5 };
         for (var i = 0; i < segmentos.Length; i++)
-            segmentos[i].Background = i < resultado.TotalCumpridas ? brush : vazio;
+        {
+            if (i < resultado.TotalCumpridas) segmentos[i].Background = brush;
+            else segmentos[i].SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushTrack");
+        }
 
         void AtualizarRegra(System.Windows.Controls.TextBlock bloco, bool cumprida, string texto)
         {
             bloco.Text = (cumprida ? "✓  " : "○  ") + texto;
-            bloco.Foreground = new System.Windows.Media.SolidColorBrush(cumprida
-                ? (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#22C55E")
-                : (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#9CA3AF"));
+            if (cumprida)
+                bloco.Foreground = new System.Windows.Media.SolidColorBrush(
+                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#22C55E"));
+            else
+                bloco.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "BrushTextMuted");
         }
 
         AtualizarRegra(RegraComprimento, resultado.ComprimentoOk, "Mínimo de 8 caracteres");
@@ -169,7 +171,7 @@ public partial class UsuarioEditWindow : Window
         if (string.IsNullOrEmpty(TxtConfirmarPassword.Password))
         {
             TxtFeedbackConfirmacao.Text = "Confirme a palavra-passe.";
-            TxtFeedbackConfirmacao.Foreground = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFrom("#9CA3AF")!;
+            TxtFeedbackConfirmacao.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "BrushTextMuted");
             return;
         }
 

@@ -157,6 +157,10 @@ public static class DashboardSnapshotService
 
         var dashboard = new LeiriaDISIA.Views.DashboardView(desativarAnimacoes: true, dataReferencia: dataReferencia);
 
+        // v16.22: o anexo do relatório (PDF para impressão) usa sempre as cores do tema claro,
+        // mesmo que a aplicação esteja em tema escuro.
+        dashboard.Resources.MergedDictionaries.Add(ThemeService.CriarPaleta(TemaAplicacao.Claro));
+
         // O LiveCharts (assente em SkiaSharp) só desenha quando o controlo está efetivamente
         // ligado a uma janela real (é preciso um "PresentationSource" válido) — por isso usa-se
         // uma janela auxiliar, colocada bem fora da área visível do ecrã e sem aparecer na
@@ -173,6 +177,7 @@ public static class DashboardSnapshotService
             Width = larguraCaptura,
             SizeToContent = SizeToContent.Height
         };
+        janelaAuxiliar.Resources.MergedDictionaries.Add(ThemeService.CriarPaleta(TemaAplicacao.Claro));
 
         janelaAuxiliar.Show();
 

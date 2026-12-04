@@ -68,7 +68,24 @@ public partial class EquipamentoRecolhidoWindow : Window
             query = query.Where(r => r.DataEntrega == null);
 
         _todos = query.OrderByDescending(r => r.DataRecolha).ToList();
+        AtualizarResumo();
+        AtualizarPainelModerno();
         AplicarFiltro();
+    }
+
+    private static readonly System.Globalization.CultureInfo Pt = new("pt-PT");
+
+    /// <summary>v16.23: cartões de resumo no topo do módulo.</summary>
+    private void AtualizarResumo()
+    {
+        // Sempre sobre TODAS as recolhas, independentemente da opção "Mostrar histórico".
+        var todas = App.Db.EquipamentosRecolhidos.AsNoTracking().ToList();
+        var emCurso = todas.Where(r => r.DataEntrega == null).ToList();
+        TxtKpiEmCurso.Text = emCurso.Count.ToString(Pt);
+        TxtKpiReparacao.Text = emCurso.Count(r => r.Estado == EstadosRecolha.EmReparacao).ToString(Pt);
+        TxtKpiAguarda.Text = emCurso.Count(r => r.Estado == EstadosRecolha.AguardaEntrega).ToString(Pt);
+        TxtKpiDias.Text = emCurso.Count == 0 ? "—" : emCurso.Average(r => r.DiasEmRecolha).ToString("0", Pt);
+        TxtKpiEntreguesAno.Text = todas.Count(r => r.EstaEntregue && r.DataEntrega?.Year == DateTime.Today.Year).ToString(Pt);
     }
 
     private void AplicarFiltro()
@@ -187,6 +204,30 @@ public partial class EquipamentoRecolhidoWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao gerar o relatório:\n{ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+
+    private static readonly System.Globalization.CultureInfo PtModerno = new("pt-PT");
+
+    /// <summary>v16.26: indicadores da coluna lateral (novo layout).</summary>
+    private void AtualizarPainelModerno()
+    {
+        try
+        {
+            var todas = App.Db.EquipamentosRecolhidos.AsNoTracking().Include(r => r.Equipamento).ThenInclude(e => e!.Escola).ToList();
+            BarrasRecolhaEscola.Definir(todas.Where(r => r.DataEntrega == null)
+                .GroupBy(r => r.Equipamento?.Escola?.Nome ?? "Sem escola")
+                .Select(g => (g.Key, (double)g.Count(), "azul")).OrderByDescending(g => g.Item2).Take(8));
+            var ano = DateTime.Today.Year;
+            var letras = new[] { "J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D" };
+            ColunasRecolhaMeses.Definir(Enumerable.Range(1, 12).Select(m => (letras[m - 1], (double)todas.Count(r => r.DataRecolha.Year == ano && r.DataRecolha.Month == m))),
+                destaque: DateTime.Today.Month - 1, cor: "roxo");
+        }
+        catch (Exception ex)
+        {
+            // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
+            System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
         }
     }
 }

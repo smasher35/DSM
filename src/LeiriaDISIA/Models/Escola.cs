@@ -89,6 +89,26 @@ public class Escola
     [NotMapped]
     public string CorEstado => EstadoCores.CorEstadoEscola(Estado);
 
+    // ---- v16.25: apresentação na lista moderna do módulo Escolas (não gravado) ----
+    private const string CorDesligado = "#8894A6";
+
+    [NotMapped]
+    public bool EhJardimInfancia => (Tipo ?? "").Contains("Jardim", StringComparison.OrdinalIgnoreCase);
+    [NotMapped]
+    public string IconeTipo => EhJardimInfancia ? "livro" : "escola";
+    [NotMapped]
+    public string CorTipo => EhJardimInfancia ? "turquesa" : "azul";
+    [NotMapped]
+    public string SiglaAgrupamento => string.IsNullOrWhiteSpace(Agrupamento?.Abreviatura) ? (Agrupamento?.Nome ?? "—") : Agrupamento!.Abreviatura!;
+    [NotMapped]
+    public string CorFibra => TemInternetFibra ? "#16A34A" : CorDesligado;
+    [NotMapped]
+    public string CorCCTV => TemCCTV ? "#DC2626" : CorDesligado;
+    [NotMapped]
+    public string CorVPN => TemVPN ? "#7C3AED" : CorDesligado;
+    [NotMapped]
+    public string CorBiblioteca => TemBiblioteca ? "#D97706" : CorDesligado;
+
     public bool Integrado { get; set; } = false;  // JI integrado num edifício de escola básica
     public string? Observacoes { get; set; }
 

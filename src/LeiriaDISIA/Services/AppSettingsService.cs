@@ -129,6 +129,17 @@ public static class AppSettingsService
         set { _settings.DashboardResolucaoUhd = value; Save(); }
     }
 
+    // ---- Dashboard: disposição (v16.21) ----
+
+    /// <summary>Disposição do Dashboard (Administração → Aparência): "Automatica" (escolhe pela
+    /// largura disponível entre Centro de Controlo, Normal e Compacta), "CentroControlo",
+    /// "Normal", "Compacta" ou "Classica" (os gráficos anteriores à modernização).</summary>
+    public static string DashboardDisposicao
+    {
+        get => string.IsNullOrWhiteSpace(_settings.DashboardDisposicao) ? "Automatica" : _settings.DashboardDisposicao;
+        set { _settings.DashboardDisposicao = value; Save(); }
+    }
+
     // ---- Modo Compacto (janelas de edição, para ecrãs pequenos/portáteis) ----
 
     /// <summary>Quando ativo, as janelas de edição maiores (Escola, Equipamento, Intervenção,
@@ -267,6 +278,7 @@ public static class AppSettingsService
 
         // Dashboard: resolução de visualização
         public bool DashboardResolucaoUhd { get; set; } = false;
+        public string DashboardDisposicao { get; set; } = "Automatica";
 
         // Modo Compacto: janelas de edição adaptadas a ecrãs pequenos/portáteis
         public bool ModoCompactoAtivo { get; set; } = false;

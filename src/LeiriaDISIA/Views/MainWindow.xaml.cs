@@ -48,9 +48,12 @@ public partial class MainWindow : Window
         TxtStatusRelogio.Text = DateTime.Now.ToString("dd/MM/yyyy  HH:mm:ss");
 
         // Listener para quando o tema muda - re-renderiza o Dashboard (ContentArea)
+        // v16.22: as cores mudam sozinhas (DynamicResource). Só o Dashboard clássico precisa de
+        // ser recriado, porque os gráficos LiveCharts têm cores definidas no código; o Dashboard
+        // moderno muda de tema sem recarregar a página.
         ThemeService.TemaMudou += (s, e) =>
         {
-            if (ContentArea.Content is DashboardView)
+            if (ContentArea.Content is DashboardView dv && !dv.AplicarTemaSemRecriar(e))
             {
                 ContentArea.Content = new DashboardView();
             }

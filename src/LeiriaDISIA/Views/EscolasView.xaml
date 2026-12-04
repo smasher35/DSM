@@ -39,7 +39,7 @@
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="Código da Escola (CodEscola)" FontWeight="SemiBold" />
-                    <TextBox x:Name="TxtCodEscola" Margin="0,4,0,10" IsReadOnly="True" Background="#F1F5F9" />
+                    <TextBox x:Name="TxtCodEscola" Margin="0,4,0,10" IsReadOnly="True" Background="{DynamicResource BrushSurfaceAlt}" />
 
                     <TextBlock Text="Código DGRHE" FontWeight="SemiBold" />
                     <TextBox x:Name="TxtCodDgrhe" Margin="0,4,0,10" />
@@ -97,7 +97,7 @@
                     <StackPanel Orientation="Horizontal">
                         <Button Content="Guardar" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Margin="0,0,8,0" />
                         <Button Content="Novo" Click="Novo_Click" Margin="0,0,8,0" />
-                        <Button Content="Eliminar" Click="Eliminar_Click" Background="#FDECEC" />
+                        <Button Content="Eliminar" Click="Eliminar_Click" Background="{DynamicResource BrushDangerBackgroundLight}" Foreground="{DynamicResource BrushDangerTextDark}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

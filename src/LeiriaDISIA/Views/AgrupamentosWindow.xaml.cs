@@ -33,7 +33,22 @@ public partial class AgrupamentosWindow : Window
     private void Recarregar()
     {
         _todos = App.Db.Agrupamentos.Include(a => a.Escolas).OrderBy(a => a.Nome).ToList();
+        AtualizarResumo();
         AplicarFiltro();
+    }
+
+    private static readonly System.Globalization.CultureInfo Pt = new("pt-PT");
+
+    /// <summary>v16.23: cartões de resumo no topo do módulo.</summary>
+    private void AtualizarResumo()
+    {
+        var ativas = _todos.SelectMany(a => a.Escolas).Where(e => e.Estado == EstadosEscola.Ativa).ToList();
+        TxtKpiAgrupamentos.Text = _todos.Count.ToString(Pt);
+        TxtKpiEscolas.Text = ativas.Count.ToString(Pt);
+        TxtKpiMedia.Text = _todos.Count == 0 ? "—" : (ativas.Count / (double)_todos.Count).ToString("0.0", Pt);
+        var maior = _todos.OrderByDescending(a => a.Escolas.Count(e => e.Estado == EstadosEscola.Ativa)).FirstOrDefault();
+        TxtKpiMaior.Text = maior == null ? "—" : maior.Escolas.Count(e => e.Estado == EstadosEscola.Ativa).ToString(Pt);
+        TxtKpiMaior.Rotulo = maior == null ? "Maior agrupamento" : $"Escolas no maior: {maior.Abreviatura ?? maior.Nome}";
     }
 
     private void AplicarFiltro()

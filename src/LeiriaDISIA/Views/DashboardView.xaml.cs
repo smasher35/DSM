@@ -69,6 +69,10 @@ public partial class DashboardView : UserControl
         // deixou de haver uma disposição FHD alternativa selecionável pelo utilizador, por isso já
         // não é preciso reagir a mudanças nem subscrever nenhum evento aqui.
         AplicarResolucao(uhd: true);
+
+        // v16.21: Dashboard moderno (Centro de Controlo / Normal / Compacta) — nunca na captura para o Relatório Mensal.
+        if (!desativarAnimacoes && dataReferencia == null)
+            IniciarCentroControlo();
     }
 
     /// <summary>Associa cada par de invólucros (cartão FHD ↔ cartão UHD equivalente). Chamado uma

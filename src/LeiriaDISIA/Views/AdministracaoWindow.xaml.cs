@@ -23,6 +23,7 @@ public partial class AdministracaoWindow : Window
         TxtCaminhoBackups.Text = App.PastaBackupsAutomaticos;
         ChkBackupAutomatico.IsChecked = AppSettingsService.BackupAutomaticoAtivo;
         RecarregarUtilizadores();
+        AtualizarKpisAdministracao();
 
         ListaGrupos.ItemsSource = GruposValorFixo.Todos
             .Select(g => new GrupoItem(g.Grupo, g.Rotulo))
@@ -38,6 +39,15 @@ public partial class AdministracaoWindow : Window
             RadioTemaEscuro.IsChecked = true;
         else
             RadioTemaClaro.IsChecked = true;
+
+        (Services.AppSettingsService.DashboardDisposicao switch
+        {
+            "CentroControlo" => RadioDashCentro,
+            "Normal" => RadioDashNormal,
+            "Compacta" => RadioDashCompacta,
+            "Classica" => RadioDashClassica,
+            _ => RadioDashAutomatica
+        }).IsChecked = true;
 
         if (Services.JanelaCompactaService.Ativo)
             RadioTamanhoCompacto.IsChecked = true;
@@ -95,6 +105,15 @@ public partial class AdministracaoWindow : Window
 
     private void RadioTemaEscuro_Checked(object sender, RoutedEventArgs e) =>
         Services.ThemeService.Aplicar(Services.TemaAplicacao.Escuro);
+
+    /// <summary>v16.21: disposição do Dashboard (ver Views/DashboardView.CentroControlo.cs).</summary>
+    private void RadioDisposicaoDashboard_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.RadioButton { Tag: string disposicao }) return;
+        Services.AppSettingsService.DashboardDisposicao = disposicao;
+        // Uma escolha explícita aqui substitui o botão "Vista clássica" usado durante a sessão.
+        Services.Dashboard.PreferenciasCentroControlo.PreferirVistaClassica = false;
+    }
 
     private void RadioTamanhoNormal_Checked(object sender, RoutedEventArgs e) =>
         Services.JanelaCompactaService.Aplicar(ativo: false);
@@ -348,9 +367,8 @@ public partial class AdministracaoWindow : Window
                    LerInteiro(TxtPesoDisco?.Text) + LerInteiro(TxtPesoProcessador?.Text);
 
         TxtSomaPesos.Text = $"Soma atual: {soma}%";
-        TxtSomaPesos.Foreground = soma == 100
-            ? (Brush)FindResource("BrushTextSecondary")
-            : (Brush)FindResource("BrushWarning");
+        TxtSomaPesos.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,
+            soma == 100 ? "BrushTextSecondary" : "BrushWarning");
     }
 
     private static int LerInteiro(string? texto) => int.TryParse(texto, out var valor) ? valor : 0;
@@ -421,6 +439,7 @@ public partial class AdministracaoWindow : Window
     private void RecarregarUtilizadores()
     {
         GridUtilizadores.ItemsSource = App.Db.Usuarios.OrderBy(u => u.NomeUtilizador).ToList();
+        AtualizarPainelUtilizadores();
     }
 
     private void NovoUtilizador_Click(object sender, RoutedEventArgs e)
@@ -2954,5 +2973,130 @@ public partial class AdministracaoWindow : Window
                 DataHora = r.DataHora, Utilizador = r.Utilizador, Acao = r.Acao, Detalhe = r.Detalhe, Resultado = r.Resultado
             })
             .ToList();
+    }
+
+    /// <summary>v16.27: números do cabeçalho da Administração.</summary>
+    private void AtualizarKpisAdministracao()
+    {
+        try
+        {
+            var pt = new System.Globalization.CultureInfo("pt-PT");
+            var total = App.Db.Usuarios.Count();
+            var ativos = App.Db.Usuarios.Count(u => u.Ativo);
+            KpiAdmUtilizadores.Valor = total.ToString(pt);
+            KpiAdmAtivos.Valor = ativos.ToString(pt);
+            KpiAdmAtivos.Progresso = total == 0 ? 0 : ativos / (double)total;
+            KpiAdmAuditoria.Valor = App.Db.RegistosAuditoria.Count().ToString("N0", pt);
+            KpiAdmLoginsFalhados.Valor = App.Db.RegistosAuditoria.Count(r => r.Acao == "Login" && r.Resultado != "Sucesso").ToString("N0", pt);
+            var info = new System.IO.FileInfo(LeiriaDISIA.Data.AppDbContext.DbPath);
+            KpiAdmBaseDados.Valor = info.Exists ? $"{info.Length / 1024d / 1024d:0.00} MB" : "—";
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"KPIs da Administração: {ex.Message}");
+        }
+    }
+
+    // =========================================================================
+    // v16.34: página "Utilizadores e perfis" (como no mockup), menu com contadores e pesquisa
+    // =========================================================================
+
+    private sealed class LinhaRecente
+    {
+        public string Quando { get; init; } = "";
+        public string Utilizador { get; init; } = "";
+        public string Acao { get; init; } = "";
+        public string? Detalhe { get; init; }
+        public string Resultado { get; init; } = "";
+        public string CorResultado => Resultado.Equals("Sucesso", StringComparison.OrdinalIgnoreCase) ? "#22C55E" : "#EF4444";
+    }
+
+    private void AtualizarPainelUtilizadores()
+    {
+        try
+        {
+            var pt = new System.Globalization.CultureInfo("pt-PT");
+
+            ListaAtividadeRecente.ItemsSource = App.Db.RegistosAuditoria
+                .OrderByDescending(r => r.DataHora).Take(8).ToList()
+                .Select(r => new LinhaRecente
+                {
+                    Quando = r.DataHora.ToString("dd-MM HH:mm", pt), Utilizador = r.Utilizador, Acao = r.Acao,
+                    Detalhe = r.Detalhe, Resultado = r.Resultado
+                }).ToList();
+
+            var cores = new[] { "roxo", "laranja", "turquesa", "verde", "indigo", "rosa" };
+            var acoes = App.Db.RegistosAuditoria.GroupBy(r => r.Acao)
+                .Select(g => new { Acao = g.Key, Total = g.Count() })
+                .OrderByDescending(x => x.Total).Take(6).ToList();
+            BarrasAcoesAuditoria.Definir(acoes.Select((x, i) => (x.Acao, (double)x.Total, cores[i % cores.Length])));
+
+            var regras = new List<string> { $"Mínimo de {AppSettingsService.PoliticaPasswordMinCaracteres} caracteres" };
+            if (AppSettingsService.PoliticaPasswordExigirMaiuscula) regras.Add("Uma letra maiúscula");
+            if (AppSettingsService.PoliticaPasswordExigirMinuscula) regras.Add("Uma letra minúscula");
+            if (AppSettingsService.PoliticaPasswordExigirNumero) regras.Add("Um número");
+            if (AppSettingsService.PoliticaPasswordExigirSimbolo) regras.Add("Um símbolo (! @ # $ % *)");
+            ListaPoliticaPassword.ItemsSource = regras;
+
+            StatBdEscolas.Valor = App.Db.Escolas.Count().ToString("N0", pt);
+            StatBdEquipamentos.Valor = App.Db.Equipamentos.Count().ToString("N0", pt);
+            StatBdIntervencoes.Valor = App.Db.Intervencoes.Count().ToString("N0", pt);
+            StatBdPedidos.Valor = App.Db.PedidosIntervencao.Count().ToString("N0", pt);
+
+            // Contadores no menu lateral
+            DefinirContador(TabUtilizadores, App.Db.Usuarios.Count().ToString(pt));
+            DefinirContador(TabAuditoria, App.Db.RegistosAuditoria.Count().ToString("N0", pt));
+            DefinirContador(TabDadosFixos, App.Db.ValoresFixos.Count().ToString("N0", pt));
+            DefinirContador(TabEscolasDesativadas, App.Db.Escolas.Count(e => e.Estado == EstadosEscola.Desativada) is var n and > 0 ? n.ToString(pt) : "");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Painel de utilizadores: {ex.Message}");
+        }
+    }
+
+    private static void DefinirContador(TabItem tab, string valor) => LayoutModerno.SetContador(tab, valor);
+
+    private Usuario? UsuarioDoBotao(object sender)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not Usuario u) return null;
+        GridUtilizadores.SelectedItem = u;
+        return u;
+    }
+
+    private void CartaoEditar_Click(object sender, RoutedEventArgs e) { if (UsuarioDoBotao(sender) != null) AbrirEdicaoUtilizador(); }
+    private void CartaoPassword_Click(object sender, RoutedEventArgs e) { if (UsuarioDoBotao(sender) != null) ReporPassword_Click(sender, e); }
+    private void CartaoEliminar_Click(object sender, RoutedEventArgs e) { if (UsuarioDoBotao(sender) != null) EliminarUtilizador_Click(sender, e); }
+    private void AbrirAuditoria_Click(object sender, RoutedEventArgs e) => TabsAdministracao.SelectedItem = TabAuditoria;
+    private void AbrirSeguranca_Click(object sender, RoutedEventArgs e) => TabsAdministracao.SelectedItem = TabSeguranca;
+
+    /// <summary>"Procurar definição" (cabeçalho): abre a primeira secção cujo nome — ou algum texto,
+    /// título de cartão ou opção dentro dela — contenha o que foi escrito.</summary>
+    private void TxtProcurarDefinicao_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        var termo = TxtProcurarDefinicao.Text.Trim();
+        if (termo.Length < 2) return;
+        var tabs = TabsAdministracao.Items.OfType<TabItem>().Where(t => t.IsEnabled).ToList();
+        var alvo = tabs.FirstOrDefault(t => (t.Header?.ToString() ?? "").Contains(termo, StringComparison.CurrentCultureIgnoreCase))
+                   ?? tabs.FirstOrDefault(t => TextosDe(t.Content).Any(x => x.Contains(termo, StringComparison.CurrentCultureIgnoreCase)));
+        if (alvo != null && !ReferenceEquals(TabsAdministracao.SelectedItem, alvo)) TabsAdministracao.SelectedItem = alvo;
+    }
+
+    private static IEnumerable<string> TextosDe(object? raiz)
+    {
+        if (raiz is not DependencyObject d) yield break;
+        var fila = new Queue<DependencyObject>();
+        fila.Enqueue(d);
+        while (fila.Count > 0)
+        {
+            var o = fila.Dequeue();
+            switch (o)
+            {
+                case TextBlock t when !string.IsNullOrWhiteSpace(t.Text): yield return t.Text; break;
+                case HeaderedContentControl h when h.Header is string hs: yield return hs; break;
+                case ContentControl c when c.Content is string cs: yield return cs; break;
+            }
+            foreach (var filho in LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>()) fila.Enqueue(filho);
+        }
     }
 }

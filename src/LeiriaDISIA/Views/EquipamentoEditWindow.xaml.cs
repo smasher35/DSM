@@ -159,6 +159,7 @@ public partial class EquipamentoEditWindow : Window
         });
         _todasAsEscolas = App.Db.Escolas.Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
         CmbEscola.ItemsSource = _todasAsEscolas;
+        CmbEscola.SelectionChanged += (_, _) => CarregarOutroEquipamento();
 
         // Recalcular obsolescência sempre que campos relevantes mudarem
         Loaded += (_, _) => AtualizarObsolescencia();
@@ -261,6 +262,8 @@ public partial class EquipamentoEditWindow : Window
 
         AtualizarGruposVisiveis(equipamento.Tipo);
         CarregarHistoricoIntervencoes(equipamento.Id);
+        KpiEqModelo.Valor = string.IsNullOrWhiteSpace(equipamento.Modelo) ? "—"
+            : App.Db.Equipamentos.Count(x => x.Id != equipamento.Id && x.Marca == equipamento.Marca && x.Modelo == equipamento.Modelo).ToString();
 
         // Guarda o estado do hardware tal como estava ao abrir, para se poder calcular um resumo
         // do que mudou ao gravar (só é usado quando há um _atividadeContexto — ver Guardar_Click).
@@ -311,6 +314,7 @@ public partial class EquipamentoEditWindow : Window
         var historico = noLocal.Concat(porRecolha).OrderByDescending(h => h.Data).ToList();
 
         TxtVezesIntervencionado.Text = historico.Count.ToString();
+        KpiEqInterv.Valor = historico.Count.ToString();
         GridHistoricoIntervencoes.ItemsSource = historico;
         // (2.1) O painel (título + datagrid) mantém-se sempre visível, mesmo sem histórico, para
         // não deixar um espaço em branco pouco apelativo — a datagrid fica simplesmente vazia.
@@ -531,6 +535,42 @@ public partial class EquipamentoEditWindow : Window
             ? $"Score: {resultado.Score}%"
             : string.Empty;
         TxtObsolescenciaDetalhe.Text = resultado.Detalhe;
+
+        // v16.35: cabeçalho
+        KpiEqObsol.Valor = resultado.Classificacao;
+        KpiEqObsol.Cor = resultado.Nivel switch
+        {
+            NivelObsolescencia.Atual => "verde",
+            NivelObsolescencia.AMonitorizar => "ambar",
+            NivelObsolescencia.Obsoleto => "vermelho",
+            _ => "cinza"
+        };
+        if (resultado.Score.HasValue) KpiEqObsol.Progresso = resultado.Score.Value / 100.0;
+        if (DpAquisicao.SelectedDate is { } aquisicao)
+        {
+            var anos = (int)Math.Floor((DateTime.Today - aquisicao).TotalDays / 365.25);
+            KpiEqIdade.Valor = anos <= 0 ? "< 1 ano" : anos == 1 ? "1 ano" : $"{anos} anos";
+            KpiEqIdade.Detalhe = $"adquirido em {aquisicao:yyyy}";
+            KpiEqIdade.DetalheVisibility = Visibility.Visible;
+        }
+        else KpiEqIdade.Valor = "—";
+    }
+
+    /// <summary>v16.35: lista do outro equipamento da escola escolhida (cartão à direita).</summary>
+    private void CarregarOutroEquipamento()
+    {
+        if (CmbEscola.SelectedItem is not Escola escola || escola.Id == 0)
+        {
+            CartaoOutroEquipamento.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var lista = App.Db.Equipamentos
+            .Where(x => x.EscolaId == escola.Id && x.Estado != EstadosEquipamento.Abatido && (_existente == null || x.Id != _existente.Id))
+            .OrderBy(x => x.Tipo).ThenBy(x => x.Marca).ToList()
+            .Select(x => new LinhaEquipamentoGaveta { Equipamento = x }).ToList();
+        ListaOutroEquipamento.ItemsSource = lista;
+        TxtCabecalhoOutroEquipamento.Text = $"Outro equipamento nesta escola · {lista.Count}";
+        CartaoOutroEquipamento.Visibility = lista.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void CmbTipo_SelectionChanged(object sender, SelectionChangedEventArgs e)

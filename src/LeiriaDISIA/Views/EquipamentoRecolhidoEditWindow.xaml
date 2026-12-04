@@ -1,43 +1,48 @@
-<Window x:Class="LeiriaDISIA.Views.EquipamentoRecolhidoEditWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Registo de Recolha" SizeToContent="Height" Width="460" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BrushBackground}">
-    <ScrollViewer Margin="20,20,34,20" VerticalScrollBarVisibility="Auto">
-        <StackPanel>
-            <TextBlock x:Name="TxtTitulo" Text="Registar Recolha" Style="{StaticResource SectionTitleStyle}" FontSize="18" />
-
-            <TextBlock Text="Escola (escolha primeiro, para filtrar o equipamento disponível)" FontWeight="SemiBold" />
-            <TextBox x:Name="TxtPesquisaEscola" Style="{StaticResource SearchTextBox}" Margin="0,4,0,4" TextChanged="TxtPesquisaEscola_TextChanged" />
-            <ComboBox x:Name="CmbEscola" DisplayMemberPath="Nome" Margin="0,0,0,10" SelectionChanged="CmbEscola_SelectionChanged" />
-
-            <TextBlock Text="Equipamento (disponível para recolha, na escola escolhida)" FontWeight="SemiBold" />
-            <Grid Margin="0,4,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="TxtEquipamentoSelecionado" Grid.Column="0" IsReadOnly="True" Background="#F1F5F9" />
-                <Button x:Name="BtnEscolherEquipamento" Grid.Column="2" Content="Escolher..." Click="EscolherEquipamento_Click" Padding="10,4" />
-            </Grid>
-
-            <TextBlock Text="Data de Recolha (automática — data de registo)" FontWeight="SemiBold" />
-            <DatePicker x:Name="DpRecolha" Margin="0,4,0,10" IsEnabled="False" />
-
-            <TextBlock Text="Estado" FontWeight="SemiBold" />
-            <ComboBox x:Name="CmbEstado" Margin="0,4,0,10" />
-
-            <TextBlock x:Name="TxtDataEntregaLabel" Text="Data de Entrega" FontWeight="SemiBold" />
-            <DatePicker x:Name="DpEntrega" Margin="0,4,0,10" />
-
-            <TextBlock Text="Observações" FontWeight="SemiBold" />
-            <TextBox x:Name="TxtObservacoes" AcceptsReturn="True" Height="80" TextWrapping="Wrap" Margin="0,4,0,20" />
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Cancelar" Click="Cancelar_Click" Margin="0,0,8,0" />
-                <Button Content="Guardar" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" />
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:LeiriaDISIA.Services" x:Class="LeiriaDISIA.Views.EquipamentoRecolhidoEditWindow" services:LayoutModerno.PainelLateral="True" Title="Registo de Recolha" Background="{DynamicResource BrushBackground}">
+    <services:PainelGaveta x:Name="Gaveta" Titulo="Registar Recolha" Icone="recolhido" Cor="roxo" Passos="Escola;Equipamento;Estado">
+        <services:PainelGaveta.Acoes>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Cancelar" Click="Cancelar_Click" IsCancel="True" Padding="16,8" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Padding="16,8">
+                    <StackPanel Orientation="Horizontal">
+                        <services:Icone Nome="check" FontSize="13" Margin="0,0,8,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock x:Name="TxtBotaoGuardar" Text="Registar"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
+        </services:PainelGaveta.Acoes>
+        <StackPanel>
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="1 · Escola" Tag="escola" services:LayoutModerno.Cor="turquesa">
+                <services:SeletorEscola x:Name="SelEscola"/>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Tag="computador" services:LayoutModerno.Cor="roxo">
+                <HeaderedContentControl.Header>
+                    <DockPanel>
+                        <TextBox x:Name="TxtFiltroEquipamento" DockPanel.Dock="Right" Width="170" FontWeight="Normal" FontSize="12"
+                                 Style="{StaticResource SearchTextBox}" ToolTip="Filtrar por n.º de série, inventário, marca ou modelo"
+                                 TextChanged="TxtFiltroEquipamento_TextChanged"/>
+                        <TextBlock Text="2 · Equipamento disponível na escola" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                    </DockPanel>
+                </HeaderedContentControl.Header>
+                <Grid>
+                    <ListBox x:Name="ListaEquipamento" Style="{StaticResource ListaCartoes}" MaxHeight="300" SelectionChanged="ListaEquipamento_SelectionChanged"/>
+                    <TextBlock x:Name="TxtSemEquipamento" Text="Escolha primeiro a escola de onde o equipamento vai ser recolhido." TextWrapping="Wrap"
+                               Foreground="{DynamicResource BrushTextMuted}" Margin="2,4,2,8"/>
+                </Grid>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource SecaoGaveta}" Header="3 · Estado" Tag="check" services:LayoutModerno.Cor="verde">
+                <StackPanel>
+                    <services:SeletorPastilhas x:Name="CmbEstado"/>
+                    <StackPanel x:Name="PainelEntrega" Margin="0,6,0,0" HorizontalAlignment="Left" Width="220">
+                        <TextBlock Text="Data de entrega" Style="{StaticResource RotuloCampo}"/>
+                        <DatePicker x:Name="DpEntrega"/>
+                    </StackPanel>
+                    <TextBlock Text="Observações" Style="{StaticResource RotuloCampo}" Margin="0,10,0,4"/>
+                    <TextBox x:Name="TxtObservacoes" AcceptsReturn="True" Height="70" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+            </HeaderedContentControl>
         </StackPanel>
-    </ScrollViewer>
+    </services:PainelGaveta>
 </Window>

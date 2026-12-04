@@ -79,6 +79,7 @@ public partial class DisiaWindow : Window
 
             Grid.ItemsSource = _visiveis = resultado.OrderByDescending(a => a.Data).ToList();
             AtualizarEstatisticas();
+        AtualizarPainelModerno();
         }
         catch (Exception ex)
         {
@@ -174,9 +175,9 @@ public partial class DisiaWindow : Window
             else
                 System.Diagnostics.Debug.WriteLine("ERRO: TxtTotalMes é null");
 
-            if (TxtLocalMaisIntervencionado != null)
+            if (TxtLocalMaisIntervencionadoValor != null)
             {
-                TxtLocalMaisIntervencionado.Text = localMaisIntervencionado;
+                TxtLocalMaisIntervencionadoValor.Detalhe = localMaisIntervencionado;
                 if (TxtLocalMaisIntervencionadoValor != null) TxtLocalMaisIntervencionadoValor.Text = localMaisIntervencionadoTotal.ToString();
                 System.Diagnostics.Debug.WriteLine("TxtLocalMaisIntervencionado atualizado");
             }
@@ -191,9 +192,9 @@ public partial class DisiaWindow : Window
             else
                 System.Diagnostics.Debug.WriteLine("ERRO: TxtTotalQuantidade é null");
 
-            if (TxtCategoriaMaisUtilizada != null)
+            if (TxtCategoriaMaisUtilizadaValor != null)
             {
-                TxtCategoriaMaisUtilizada.Text = categoriaMaisUtilizada;
+                TxtCategoriaMaisUtilizadaValor.Detalhe = categoriaMaisUtilizada;
                 if (TxtCategoriaMaisUtilizadaValor != null) TxtCategoriaMaisUtilizadaValor.Text = categoriaMaisUtilizadaTotal.ToString();
                 System.Diagnostics.Debug.WriteLine("TxtCategoriaMaisUtilizada atualizado");
             }
@@ -266,6 +267,31 @@ public partial class DisiaWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Erro ao gerar o relatório:\n{ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+
+    private static readonly System.Globalization.CultureInfo PtModerno = new("pt-PT");
+
+    /// <summary>v16.26: indicadores da coluna lateral (novo layout).</summary>
+    private void AtualizarPainelModerno()
+    {
+        try
+        {
+            var ano = (int?)CmbAno.SelectedItem ?? DateTime.Today.Year;
+            var doAno = App.Db.AtividadesDisia.Include(a => a.Categoria).Where(a => a.Ano == ano).ToList();
+            var letras = new[] { "J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D" };
+            ColunasDisiaMeses.Definir(Enumerable.Range(1, 12).Select(m => (letras[m - 1], (double)doAno.Count(a => a.Mes == m))),
+                destaque: ano == DateTime.Today.Year ? DateTime.Today.Month - 1 : -1, cor: "indigo");
+            var cores = new[] { "indigo", "turquesa", "azul", "roxo", "rosa", "ambar", "verde", "laranja" };
+            BarrasDisiaCategoria.Definir(doAno.GroupBy(a => a.Categoria?.Nome ?? "Sem categoria")
+                .Select(g => (Nome: g.Key, Total: (double)g.Count())).OrderByDescending(g => g.Total).Take(8)
+                .Select((g, i) => (g.Nome, g.Total, cores[i % cores.Length])));
+        }
+        catch (Exception ex)
+        {
+            // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
+            System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
         }
     }
 }

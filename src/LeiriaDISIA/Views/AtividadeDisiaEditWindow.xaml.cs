@@ -39,7 +39,6 @@ public partial class AtividadeDisiaEditWindow : Window
         // SizeToContent cresce até caber sempre todo o conteúdo, sem deixar nenhum campo por
         // mostrar — trava-se aqui esse crescimento no limite da área de trabalho disponível, para
         // nunca ultrapassar o ecrã (mesmo padrão já usado em Views/PedidoEditWindow.xaml.cs).
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
 
         // Perfil Guest (Services/SessaoAtual.PodeEditar): não pode criar/editar/eliminar
         // registos - fecha-se logo a seguir a abrir, com um aviso, em vez de deixar o
@@ -49,7 +48,9 @@ public partial class AtividadeDisiaEditWindow : Window
         // Modo Compacto (Administração → Aparência): em ecrãs pequenos/portáteis, encolhe a
         // janela para caber na área de trabalho disponível - ver Services/JanelaTamanhoHelper.cs.
         // Sem efeito em ecrãs normais/grandes ou com o modo desativado.
-        JanelaTamanhoHelper.AjustarSePreciso(this);
+        // v16.34: em painel lateral o tamanho é dado por LayoutModerno.PainelLateral.
+        TxtDescricao.TextChanged += (_, _) => AtualizarPassos();
+        Loaded += (_, _) => AtualizarPassos();
 
         // 1.2.1: tinge a barra de título nativa com um tom azul sóbrio, consistente com a
         // identidade da aplicação — ver Services/TitleBarService.cs. A janela continua nativa;
@@ -77,13 +78,13 @@ public partial class AtividadeDisiaEditWindow : Window
 
         if (atividade == null)
         {
-            TxtTitulo.Text = "Nova Atividade DISIA";
+            Gaveta.Titulo = "Nova Atividade DISIA";
             DpData.SelectedDate = DateTime.Today;
             CmbEstado.SelectedValue = EstadoIntervencao.Fechada;
             return;
         }
 
-        TxtTitulo.Text = "Editar Atividade DISIA";
+        Gaveta.Titulo = "Editar Atividade DISIA";
         DpData.SelectedDate = atividade.Data;
         TxtDescricao.Text = atividade.Descricao;
         CmbCategoria.SelectedItem = ((List<CategoriaDisia>)CmbCategoria.ItemsSource)
@@ -342,5 +343,12 @@ public partial class AtividadeDisiaEditWindow : Window
             var janela = new IntervencaoEditWindow(null, escola) { Owner = ownerParaNovasJanelas };
             janela.ShowDialog();
         }
+    }
+
+    private void AtualizarPassos()
+    {
+        if (Gaveta == null) return;
+        Gaveta.PassoAtual = string.IsNullOrWhiteSpace(TxtDescricao.Text) ? 1
+            : ListaEquipamentoRecolhido.HasItems ? 3 : 2;
     }
 }

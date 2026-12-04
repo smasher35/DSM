@@ -19,124 +19,173 @@ public partial class EquipamentoRecolhidoEditWindow : Window
     {
         InitializeComponent();
 
-        // SizeToContent cresce até caber sempre todo o conteúdo, sem deixar nenhum campo por
-        // mostrar — trava-se aqui esse crescimento no limite da área de trabalho disponível, para
-        // nunca ultrapassar o ecrã (mesmo padrão já usado em Views/PedidoEditWindow.xaml.cs).
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
-
         // Perfil Guest (Services/SessaoAtual.PodeEditar): não pode criar/editar/eliminar
         // registos - fecha-se logo a seguir a abrir, com um aviso, em vez de deixar o
         // formulário aberto só para descobrir mais tarde que não consegue gravar nada.
         if (LeiriaDISIA.Services.PermissoesService.BloquearAberturaSeGuest(this)) return;
-        // 1.2.1: tinge a barra de titulo nativa com um tom azul sobrio, consistente com a
-        // identidade da aplicacao - ver Services/TitleBarService.cs. A janela continua nativa;
-        // mover, minimizar, maximizar, fechar e o comportamento modal nao sao afetados.
-        SourceInitialized += (_, _) => TitleBarService.AplicarCorSobria(this);
 
         _existente = recolha;
 
-        _todasAsEscolas = App.Db.Escolas.Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
-        CmbEscola.ItemsSource = _todasAsEscolas;
+        // v16.31: painel lateral como no mockup — escola (cartão com "Trocar"), lista do
+        // equipamento dessa escola (o já recolhido ou abatido aparece, mas não se pode escolher)
+        // e o estado em pastilhas.
+        _todasAsEscolas = App.Db.Escolas.Include(e => e.Agrupamento)
+            .Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
+        SelEscola.ItemsSource = _todasAsEscolas;
+        SelEscola.SelectionChanged += (_, _) => AoMudarEscola();
 
         var estados = App.Db.ValoresFixos
             .Where(v => v.Grupo == GruposValorFixo.EstadoRecolha && v.Ativo)
-            .OrderBy(v => v.Valor)
+            .Select(v => new { v.Valor, v.Ordem })
+            .ToList()
+            .OrderBy(v => v.Ordem)
+            .ThenBy(v => OrdemEstado(v.Valor))
+            .ThenBy(v => v.Valor)
             .Select(v => v.Valor)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         CmbEstado.ItemsSource = estados;
+        CmbEstado.SelectionChanged += (_, _) => AtualizarEntrega();
 
         if (recolha == null)
         {
-            TxtTitulo.Text = "Registar Recolha";
-            DpRecolha.SelectedDate = DateTime.Today;
+            _dataRecolha = DateTime.Today;
+            Gaveta.Titulo = "Registar Recolha";
+            Gaveta.Subtitulo = $"Equipamento levado da escola para a DISIA  ·  data automática {_dataRecolha:dd-MM-yyyy}";
+            Gaveta.Dica = "Ao registar, é aberta automaticamente uma atividade DISIA pendente para a reparação.";
             CmbEstado.SelectedItem = estados.FirstOrDefault(e => e == EstadosRecolha.Pendente) ?? estados.FirstOrDefault();
+            AtualizarEntrega();
+            AtualizarPassos();
             return;
         }
-
-        TxtTitulo.Text = "Editar Recolha";
-        BtnEscolherEquipamento.IsEnabled = false; // não se troca o equipamento de uma recolha já registada
-        TxtPesquisaEscola.IsEnabled = false;
-        CmbEscola.IsEnabled = false;
 
         var completo = App.Db.EquipamentosRecolhidos.Include(r => r.Equipamento).ThenInclude(eq => eq!.Escola)
             .First(r => r.Id == recolha.Id);
 
         _equipamentoSelecionado = completo.Equipamento;
-        CmbEscola.SelectedItem = _todasAsEscolas.FirstOrDefault(e => e.Id == _equipamentoSelecionado?.EscolaId);
-        AtualizarTextoEquipamento();
-        DpRecolha.SelectedDate = completo.DataRecolha;
-        CmbEstado.SelectedItem = estados.FirstOrDefault(e => e == completo.Estado) ?? completo.Estado;
+        _dataRecolha = completo.DataRecolha;
+        Gaveta.Titulo = "Editar Recolha";
+        Gaveta.Subtitulo = $"Recolhido a {completo.DataRecolha:dd-MM-yyyy}";
+        Gaveta.Dica = "Os estados Entregue e Abatido encerram a recolha (com a data de entrega).";
+        TxtBotaoGuardar.Text = "Guardar";
+
+        // Numa recolha já registada não se troca a escola nem o equipamento.
+        _aCarregar = true;
+        SelEscola.SelectedItem = _todasAsEscolas.FirstOrDefault(e => e.Id == _equipamentoSelecionado?.EscolaId)
+                                 ?? (_equipamentoSelecionado?.Escola is { } esc ? new Escola { Id = esc.Id, Nome = esc.Nome } : null);
+        _aCarregar = false;
+        SelEscola.PodeTrocar = false;
+        TxtFiltroEquipamento.Visibility = Visibility.Collapsed;
+        if (_equipamentoSelecionado != null)
+        {
+            _linhas = new List<LinhaEquipamentoGaveta> { new() { Equipamento = _equipamentoSelecionado, Nota = "em recolha" } };
+            ListaEquipamento.ItemsSource = _linhas;
+            ListaEquipamento.SelectedIndex = 0;
+            TxtSemEquipamento.Visibility = Visibility.Collapsed;
+        }
+        AtualizarResumoEscola();
+
+        CmbEstado.SelectedItem = estados.FirstOrDefault(e => e.Equals(completo.Estado, StringComparison.OrdinalIgnoreCase)) ?? completo.Estado;
         DpEntrega.SelectedDate = completo.DataEntrega;
         TxtObservacoes.Text = completo.Observacoes;
+        AtualizarEntrega();
+        AtualizarPassos();
     }
 
-    /// <summary>7: campo de busca sobre a lista de escolas, tal como já usado noutros módulos
-    /// (ex.: registo de Intervenções) — filtra por nome, localidade ou código GEPE.</summary>
-    private void TxtPesquisaEscola_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        var termo = TxtPesquisaEscola.Text.Trim();
-        var filtradas = string.IsNullOrWhiteSpace(termo)
-            ? _todasAsEscolas
-            : _todasAsEscolas.Where(esc =>
-                esc.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                (esc.Localidade ?? "").Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                (esc.CodGEPE?.ToString() ?? "").Contains(termo, StringComparison.OrdinalIgnoreCase))
-              .ToList();
+    private DateTime _dataRecolha = DateTime.Today;
+    private bool _aCarregar;
+    private List<LinhaEquipamentoGaveta> _linhas = new();
 
-        var selecionadaAtual = CmbEscola.SelectedItem as Escola;
-        CmbEscola.ItemsSource = filtradas;
-        if (selecionadaAtual != null && filtradas.Contains(selecionadaAtual))
-            CmbEscola.SelectedItem = selecionadaAtual;
-    }
+    private static int OrdemEstado(string estado) => Array.FindIndex(
+        new[] { "Pendente", "Em Análise", "Em Reparação", "Em Espera", "Aguarda Entrega", "Entregue", "Abatido" },
+        e => e.Equals(estado, StringComparison.OrdinalIgnoreCase)) is var i and >= 0 ? i : 99;
 
-    private void CmbEscola_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void AoMudarEscola()
     {
+        if (_aCarregar) return;
         // Mudar de escola invalida a escolha anterior de equipamento (era de outra escola).
         _equipamentoSelecionado = null;
-        AtualizarTextoEquipamento();
+        TxtFiltroEquipamento.Text = "";
+        CarregarEquipamentoDaEscola();
+        AtualizarResumoEscola();
+        AtualizarPassos();
     }
 
-    private void AtualizarTextoEquipamento()
+    /// <summary>Todo o equipamento da escola: o disponível primeiro; o que já tem uma recolha em
+    /// curso ou está abatido aparece no fim, esbatido e sem se poder escolher (evita recolher o
+    /// mesmo equipamento duas vezes).</summary>
+    private void CarregarEquipamentoDaEscola()
     {
-        TxtEquipamentoSelecionado.Text = _equipamentoSelecionado == null
-            ? ""
-            : $"{_equipamentoSelecionado.NumeroSerie} — {_equipamentoSelecionado.Tipo} {_equipamentoSelecionado.Marca} {_equipamentoSelecionado.Modelo} " +
-              $"({_equipamentoSelecionado.Escola?.Nome ?? "sem escola"})";
+        _linhas = new();
+        if (SelEscola.SelectedItem is Escola escola)
+        {
+            var emRecolha = App.Db.EquipamentosRecolhidos
+                .Where(r => r.Estado != EstadosRecolha.Entregue && r.Estado != EstadosRecolha.Abatido)
+                .Select(r => r.EquipamentoId).ToHashSet();
+            _linhas = App.Db.Equipamentos.Include(eq => eq.Escola).Where(eq => eq.EscolaId == escola.Id).ToList()
+                .Select(eq => eq.Estado == EstadosEquipamento.Abatido
+                    ? new LinhaEquipamentoGaveta { Equipamento = eq, Disponivel = false, Nota = "abatido" }
+                    : emRecolha.Contains(eq.Id)
+                        ? new LinhaEquipamentoGaveta { Equipamento = eq, Disponivel = false, Nota = "já recolhido" }
+                        : new LinhaEquipamentoGaveta { Equipamento = eq })
+                .OrderByDescending(l => l.Disponivel).ThenBy(l => l.Equipamento.Tipo).ThenBy(l => l.Titulo)
+                .ToList();
+        }
+        AplicarFiltroEquipamento();
     }
 
-    /// <summary>7: nova lógica — a escola tem de ser escolhida primeiro; o picker mostra apenas o
-    /// equipamento dessa escola que ainda esteja disponível para recolha (exclui equipamento já
-    /// com uma recolha ativa, corrigindo o erro que permitia recolher o mesmo equipamento mais do
-    /// que uma vez). Se a escola não tiver equipamento disponível, é mostrada uma mensagem.</summary>
-    private void EscolherEquipamento_Click(object sender, RoutedEventArgs e)
+    private void AplicarFiltroEquipamento()
     {
-        if (CmbEscola.SelectedItem is not Escola escola)
-        {
-            MessageBox.Show("Escolha primeiro a escola de onde o equipamento vai ser recolhido.",
-                "Escola por escolher", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
+        var termo = TxtFiltroEquipamento.Text.Trim();
+        var visiveis = _linhas.Where(l => l.Corresponde(termo)).ToList();
+        ListaEquipamento.ItemsSource = visiveis;
+        var sel = visiveis.FirstOrDefault(l => l.Equipamento.Id == _equipamentoSelecionado?.Id);
+        if (sel != null) ListaEquipamento.SelectedItem = sel;
 
-        var existeDisponivel = App.Db.Equipamentos.Any(eq =>
-            eq.EscolaId == escola.Id &&
-            eq.Estado != EstadosEquipamento.Abatido &&
-            !App.Db.EquipamentosRecolhidos.Any(r => r.EquipamentoId == eq.Id && r.Estado != EstadosRecolha.Entregue));
-
-        if (!existeDisponivel)
-        {
-            MessageBox.Show($"A escola \"{escola.Nome}\" não tem, atualmente, nenhum equipamento disponível para recolha " +
-                "(ou já está tudo recolhido/abatido).", "Sem equipamento disponível",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var picker = new EquipamentoPickerWindow(escola.Id, excluirJaRecolhido: true, restringirAEscola: true, exigirNaEscola: true) { Owner = this };
-        if (picker.ShowDialog() != true || picker.EquipamentoSelecionado == null) return;
-
-        _equipamentoSelecionado = App.Db.Equipamentos.Include(eq => eq.Escola)
-            .First(eq => eq.Id == picker.EquipamentoSelecionado.Id);
-        AtualizarTextoEquipamento();
+        TxtSemEquipamento.Text = SelEscola.SelectedItem == null
+            ? "Escolha primeiro a escola de onde o equipamento vai ser recolhido."
+            : _linhas.Count == 0
+                ? "Esta escola não tem equipamento registado no inventário."
+                : !_linhas.Any(l => l.Disponivel)
+                    ? "Esta escola não tem, atualmente, equipamento disponível para recolha (já está tudo recolhido ou abatido)."
+                    : "Nenhum equipamento corresponde ao filtro.";
+        TxtSemEquipamento.Visibility = visiveis.Count == 0 || !_linhas.Any(l => l.Disponivel) ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void AtualizarResumoEscola()
+    {
+        if (SelEscola.SelectedItem is not Escola escola) return;
+        var pendentes = App.Db.EquipamentosRecolhidos.Count(r => r.Equipamento != null && r.Equipamento.EscolaId == escola.Id
+            && r.Estado != EstadosRecolha.Entregue && r.Estado != EstadosRecolha.Abatido);
+        var disponiveis = _linhas.Count(l => l.Disponivel);
+        var partes = new List<string>
+        {
+            pendentes switch { 0 => "Sem recolhas por entregar nesta escola", 1 => "1 recolha a aguardar entrega nesta escola", _ => $"{pendentes} recolhas a aguardar entrega nesta escola" }
+        };
+        if (_existente == null) partes.Add(disponiveis == 1 ? "1 equipamento disponível" : $"{disponiveis} equipamentos disponíveis");
+        SelEscola.Resumo = string.Join("  ·  ", partes);
+    }
+
+    private void TxtFiltroEquipamento_TextChanged(object sender, TextChangedEventArgs e) => AplicarFiltroEquipamento();
+
+    private void ListaEquipamento_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ListaEquipamento.SelectedItem is LinhaEquipamentoGaveta { Disponivel: true } linha)
+            _equipamentoSelecionado = linha.Equipamento;
+        AtualizarPassos();
+    }
+
+    private void AtualizarEntrega()
+    {
+        var estado = CmbEstado.SelectedItem as string ?? "";
+        var encerra = estado.Equals(EstadosRecolha.Entregue, StringComparison.OrdinalIgnoreCase)
+                      || estado.Equals(EstadosRecolha.Abatido, StringComparison.OrdinalIgnoreCase);
+        if (encerra && DpEntrega.SelectedDate == null) DpEntrega.SelectedDate = DateTime.Today;
+        PainelEntrega.Visibility = encerra || DpEntrega.SelectedDate != null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AtualizarPassos() =>
+        Gaveta.PassoAtual = SelEscola.SelectedItem == null ? 1 : _equipamentoSelecionado == null ? 2 : 3;
 
     private void Cancelar_Click(object sender, RoutedEventArgs e)
     {
@@ -148,7 +197,7 @@ public partial class EquipamentoRecolhidoEditWindow : Window
     {
         if (_equipamentoSelecionado == null)
         {
-            MessageBox.Show("Só é possível recolher equipamento que já exista no inventário. Escolha o equipamento.",
+            MessageBox.Show("Escolha, na lista, o equipamento a recolher (só é possível recolher equipamento que já exista no inventário).",
                 "Dados incompletos", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -173,7 +222,7 @@ public partial class EquipamentoRecolhidoEditWindow : Window
             registo = App.Db.EquipamentosRecolhidos.First(r => r.Id == _existente.Id);
         }
 
-        var dataRecolha = DpRecolha.SelectedDate ?? DateTime.Today;
+        var dataRecolha = _dataRecolha;
         registo.DataRecolha = dataRecolha;
         registo.Estado = estado;
         // "Entregue" e "Abatido" encerram a recolha — ambos precisam de uma data (de entrega ou

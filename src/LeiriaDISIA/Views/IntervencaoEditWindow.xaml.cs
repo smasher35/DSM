@@ -78,6 +78,7 @@ public partial class IntervencaoEditWindow : Window
         PedidoIntervencao? pedidoOrigem = null, bool importarPdfAoAbrir = false)
     {
         InitializeComponent();
+        Loaded += (_, _) => CarregarEquipamentoDaEscola(); // v16.35: marca o que já está na intervenção
 
         // Ao contrário da maioria das janelas de inserção/edição (ver Views/PedidoEditWindow.xaml.cs
         // e outras, que usam SizeToContent="Height"), esta janela não pode usar esse mecanismo —
@@ -248,6 +249,7 @@ public partial class IntervencaoEditWindow : Window
 
         AtualizarPainelPedidoAssociado();
         AtualizarRecolhidosDaEscola();
+        CarregarEquipamentoDaEscola();
     }
 
     /// <summary>Botão "📄 Importar do PDF" — ver <see cref="ExecutarImportacaoPdf"/>.</summary>
@@ -543,6 +545,7 @@ public partial class IntervencaoEditWindow : Window
             NumeroInventario = eq.NumeroInventario,
             Descricao = $"{eq.Tipo} {eq.Marca} {eq.Modelo}".Trim()
         });
+        CarregarEquipamentoDaEscola();
     }
 
     private void AdicionarIntervencionado_Click(object sender, RoutedEventArgs e) => AdicionarLinha(_intervencionados, exigirNaEscola: true);
@@ -595,6 +598,7 @@ public partial class IntervencaoEditWindow : Window
         }
 
         lista.Remove(linha);
+        CarregarEquipamentoDaEscola();
     }
 
     private void RemoverIntervencionado_Click(object sender, RoutedEventArgs e) => RemoverLinha(sender, _intervencionados, "equipamento intervencionado");
@@ -886,4 +890,68 @@ public partial class IntervencaoEditWindow : Window
             MessageBox.Show($"Erro ao gerar o PDF:\n{ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
+
+    // =========================================================================
+    // v16.35: "Equipamento desta escola" — juntar à intervenção com um clique
+    // =========================================================================
+
+    private List<LinhaEquipamentoGaveta> _equipEscola = new();
+
+    private void CarregarEquipamentoDaEscola()
+    {
+        if (ListaEquipEscola == null) return;
+        if (CmbEscola.SelectedItem is not Escola escola)
+        {
+            _equipEscola = new();
+            AplicarFiltroEquipEscola();
+            return;
+        }
+        var naIntervencao = _intervencionados.Concat(_recolhidos).Concat(_abatidos).Concat(_novosEntregues)
+            .Select(l => l.EquipamentoId).ToHashSet();
+        var emRecolha = App.Db.EquipamentosRecolhidos
+            .Where(r => r.Estado != EstadosRecolha.Entregue && r.Estado != EstadosRecolha.Abatido)
+            .Select(r => r.EquipamentoId).ToHashSet();
+        _equipEscola = App.Db.Equipamentos
+            .Where(x => x.EscolaId == escola.Id && x.Estado != EstadosEquipamento.Abatido)
+            .OrderBy(x => x.Tipo).ThenBy(x => x.Marca).ToList()
+            .Select(x => naIntervencao.Contains(x.Id)
+                ? new LinhaEquipamentoGaveta { Equipamento = x, Disponivel = false, Nota = "  · já na intervenção" }
+                : emRecolha.Contains(x.Id)
+                    ? new LinhaEquipamentoGaveta { Equipamento = x, Nota = "  · recolhido na DISIA" }
+                    : new LinhaEquipamentoGaveta { Equipamento = x })
+            .ToList();
+        TxtCabecalhoEquipEscola.Text = $"Equipamento desta escola · {_equipEscola.Count}";
+        AplicarFiltroEquipEscola();
+    }
+
+    private void AplicarFiltroEquipEscola()
+    {
+        var termo = TxtFiltroEquipEscola.Text.Trim();
+        var visiveis = _equipEscola.Where(l => l.Corresponde(termo)).ToList();
+        ListaEquipEscola.ItemsSource = visiveis;
+        TxtSemEquipEscola.Text = CmbEscola.SelectedItem is not Escola ? "Escolha a escola para ver o seu equipamento."
+            : _equipEscola.Count == 0 ? "Esta escola não tem equipamento registado no inventário." : "Nenhum equipamento corresponde ao filtro.";
+        TxtSemEquipEscola.Visibility = visiveis.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void TxtFiltroEquipEscola_TextChanged(object sender, TextChangedEventArgs e) => AplicarFiltroEquipEscola();
+
+    private void JuntarDaEscola(object sender, ObservableCollection<LinhaEquipamento> lista)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not LinhaEquipamentoGaveta { Disponivel: true } linha) return;
+        var eq = linha.Equipamento;
+        if (_intervencionados.Concat(_recolhidos).Concat(_abatidos).Any(l => l.EquipamentoId == eq.Id)) return;
+        lista.Add(new LinhaEquipamento
+        {
+            EquipamentoId = eq.Id,
+            NumeroSerie = eq.NumeroSerie ?? "",
+            NumeroInventario = eq.NumeroInventario ?? "",
+            Descricao = $"{eq.Tipo} {eq.Marca} {eq.Modelo}".Trim()
+        });
+        CarregarEquipamentoDaEscola();
+    }
+
+    private void EquipEscolaLocal_Click(object sender, RoutedEventArgs e) => JuntarDaEscola(sender, _intervencionados);
+    private void EquipEscolaRecolher_Click(object sender, RoutedEventArgs e) => JuntarDaEscola(sender, _recolhidos);
+    private void EquipEscolaAbater_Click(object sender, RoutedEventArgs e) => JuntarDaEscola(sender, _abatidos);
 }

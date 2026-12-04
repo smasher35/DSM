@@ -4,7 +4,7 @@
     <StackPanel MaxWidth="600" HorizontalAlignment="Left">
         <TextBlock Text="Relatórios" Style="{StaticResource SectionTitleStyle}" FontSize="24" />
         <TextBlock Text="Gera o relatório mensal de atividades (intervenções nas escolas + atividades da DISIA), no mesmo formato do relatório modelo, em ficheiro Word (.docx)."
-                   TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,20" />
+                   TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,20" />
 
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>
@@ -35,14 +35,14 @@
         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="Gera um resumo anual, agregando os totais de todos os meses do ano selecionado." 
-                           TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10" />
+                           TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10" />
                 <Button Content="Gerar Relatório Anual (.docx)" Style="{StaticResource ReportButton}" Click="GerarAnual_Click" Padding="16,10" />
             </StackPanel>
         </Border>
 
         <TextBlock Text="Lista Total de Escolas" Style="{StaticResource SectionTitleStyle}" Margin="0,24,0,0" />
         <TextBlock Text="Gera um relatório PDF profissional com a lista completa de escolas e jardins de infância, ordenados por agrupamento, incluindo tipo, localidade, freguesia e indicadores de infra-estrutura."
-                   TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,10" />
+                   TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10" />
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>
                 <Button Content="📋 Gerar Lista Total de Escolas (.pdf)" Style="{StaticResource PrimaryButton}"

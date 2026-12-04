@@ -1,3 +1,5 @@
+using LeiriaDISIA.Services;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,56 +8,36 @@ using System.Windows.Input;
 using LeiriaDISIA.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Win32;
-// A grelha de escolas nesta janela tem x:Name="Grid" (ver Views/EscolasWindow.xaml), o que
-// "esconde" o nome do tipo System.Windows.Controls.Grid dentro desta classe — qualquer referência
-// nua a "Grid" resolve sempre para esse controlo (o campo gerado pelo x:Name), nunca para o tipo.
-// Alias próprio para poder continuar a usar o painel de layout Grid em código (ver
-// ConstruirBarraDistribuicao) sem qualificar o nome completo em cada utilização — mesmo problema e
-// mesma solução já usados em Views/EquipamentosWindow.xaml.cs.
+// A grelha de escolas nesta janela tem x:Name="Grid", o que "esconde" o tipo
+// System.Windows.Controls.Grid dentro desta classe; usa-se este alias quando é preciso o tipo.
 using WpfGrid = System.Windows.Controls.Grid;
 
 namespace LeiriaDISIA.Views;
 
+/// <summary>
+/// v16.25 — Módulo Escolas com o novo layout: números no cabeçalho, indicadores à esquerda
+/// (por agrupamento, por tipo, infraestrutura, destaques), lista ao centro e, à direita, o resumo
+/// da escola selecionada (equipamento, intervenções do ano por mês, últimas intervenções,
+/// pedidos em aberto e equipamento recolhido). Tudo é recalculado ao filtrar e ao voltar de
+/// uma janela de edição.
+/// </summary>
 public partial class EscolasWindow : Window
 {
+    private static readonly CultureInfo Pt = new("pt-PT");
+    private static readonly string[] Meses = { "J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D" };
+    private static readonly string[] PaletaAgrupamentos = { "azul", "turquesa", "roxo", "ambar", "verde", "rosa", "indigo", "laranja" };
+
     private List<Escola> _todas = new();
 
-    /// <summary>Lista atualmente visível na grelha (já com Agrupamento + pesquisa aplicados) —
-    /// usada pelo "Relatório do Módulo" para o relatório refletir exatamente o que está a ser
-    /// visto (antes só considerava o filtro de Agrupamento, ignorando a pesquisa por texto).</summary>
+    /// <summary>Lista atualmente visível na grelha (agrupamento + pesquisa + filtro rápido) — usada
+    /// também pelo "Relatório do Módulo", que reflete exatamente o que está a ser visto.</summary>
     private List<Escola> _visiveis = new();
-
-    /// <summary>Capturado uma única vez no construtor (ver Services.JanelaCompactaService) — usado
-    /// tanto para a escolha entre os painéis Normal/Compacto de "Infraestrutura e Segurança" como
-    /// pelas secções de distribuição dinâmica ("Tipo de Escola", "Estado" — cada uma decide sozinha,
-    /// em código, entre gauges e barras finas, ver AtualizarDistribuicaoPorCampo), já que estas são
-    /// únicas e não têm uma versão Compacta separada no XAML. Mesmo mecanismo de
-    /// Views/EquipamentosWindow.xaml.cs.</summary>
-    private bool _modoCompacto;
 
     public EscolasWindow()
     {
         InitializeComponent();
-        // Perfil Guest (Services/SessaoAtual.PodeEditar): acesso só de leitura a este módulo -
-        // ver Services/PermissoesService.cs.
+        // Perfil Guest (Services/SessaoAtual.PodeEditar): acesso só de leitura a este módulo.
         LeiriaDISIA.Services.PermissoesService.AplicarSomenteLeituraSeGuest(BtnInserir);
-
-        // O cabeçalho (cartões-resumo + destaques + gauges) tem um tamanho natural fixo — em ecrãs
-        // mais baixos (ex.: portáteis de 13"), reservar-lhe sempre metade da altura disponível (com
-        // um mínimo de 280px) garante que sobra sempre espaço a sério para a lista de escolas por
-        // baixo, com o cabeçalho a ganhar scroll próprio se não couber tudo. Mesmo mecanismo de
-        // Views/EquipamentosWindow.xaml.cs.
-        ScrollCabecalho.MaxHeight = Math.Max(280, SystemParameters.WorkArea.Height * 0.5);
-
-        // Modo Compacto (Administração → Aparência): troca os 4 gauges grandes por 4 barras finas
-        // no painel "Infraestrutura e Segurança" — só a visibilidade é decidida aqui, uma única vez,
-        // na abertura da janela; ambos os painéis são atualizados em AtualizarResumo.
-        if (Services.JanelaCompactaService.Ativo)
-        {
-            _modoCompacto = true;
-            PainelInfraestruturaNormal.Visibility = Visibility.Collapsed;
-            PainelInfraestruturaCompacto.Visibility = Visibility.Visible;
-        }
 
         CarregarCombos();
         RecarregarGrid();
@@ -74,15 +56,18 @@ public partial class EscolasWindow : Window
 
     private void RecarregarGrid()
     {
+        var selecionada = (Grid.SelectedItem as Escola)?.Id;
         _todas = App.Db.Escolas.Include(e => e.Agrupamento).Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
-        AplicarFiltro();
+        AplicarFiltro(selecionada);
     }
 
-    private void AplicarFiltro()
+    private void AplicarFiltro(int? manterSelecao = null)
     {
+        if (Grid == null || CmbFiltroAgrupamento == null) return; // ainda a inicializar
+
         IEnumerable<Escola> resultado = _todas;
 
-        if (CmbFiltroAgrupamento?.SelectedItem is Agrupamento ag && ag.Id != 0)
+        if (CmbFiltroAgrupamento.SelectedItem is Agrupamento ag && ag.Id != 0)
             resultado = resultado.Where(e => e.AgrupamentoId == ag.Id);
 
         var termo = TxtPesquisa?.Text?.Trim();
@@ -92,205 +77,184 @@ public partial class EscolasWindow : Window
                 (e.Nome?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (e.Localidade?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (e.Freguesia?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (e.NomeAlternativo?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false));
+                (e.NomeAlternativo?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (e.CodGEPE?.ToString().Contains(termo) ?? false));
         }
+
+        if (FiltroSemFibra?.IsChecked == true) resultado = resultado.Where(e => !e.TemInternetFibra);
+        else if (FiltroEmObras?.IsChecked == true) resultado = resultado.Where(e => e.Estado == EstadosEscola.EmObras);
+        else if (FiltroSemCoordenadas?.IsChecked == true) resultado = resultado.Where(e => e.Latitude == null || e.Longitude == null);
+        else if (FiltroJardins?.IsChecked == true) resultado = resultado.Where(e => e.EhJardimInfancia);
 
         Grid.ItemsSource = _visiveis = resultado.ToList();
+        TxtRodapeLista.Text = _visiveis.Count == _todas.Count
+            ? $"{_visiveis.Count} escolas e jardins de infância  ·  duplo clique para editar"
+            : $"{_visiveis.Count} de {_todas.Count} escolas (filtro ativo)  ·  duplo clique para editar";
+
         AtualizarResumo(_visiveis);
+
+        // Mantém a escola que estava selecionada; senão, seleciona a primeira da lista.
+        var alvo = (manterSelecao != null ? _visiveis.FirstOrDefault(e => e.Id == manterSelecao) : null) ?? _visiveis.FirstOrDefault();
+        Grid.SelectedItem = alvo;
+        if (alvo == null) MostrarDetalhe(null);
     }
 
-    /// <summary>Preenche todo o painel de resumo (cartões, destaques cruzados e gauges) a partir da
-    /// mesma lista já filtrada que alimenta a DataGrid (<see cref="_visiveis"/>) — respeita
-    /// automaticamente o agrupamento/pesquisa ativos, sem qualquer consulta adicional para os
-    /// cartões e gauges simples (só <see cref="AtualizarDestaques"/> consulta a base de dados
-    /// diretamente, para cruzar com Equipamentos/Pedidos/Intervenções). Mesmo padrão visual e mesmo
-    /// gauge circular já usados no módulo Equipamentos — ver <see cref="DashboardView.ConstruirGaugePercentagem"/>.</summary>
+    /// <summary>Números do cabeçalho e indicadores da esquerda, sempre sobre a lista visível.</summary>
     private void AtualizarResumo(List<Escola> visiveis)
     {
-        TxtTotalEscolas.Text = visiveis.Count.ToString();
-        TxtTotalAlunos.Text = visiveis.Sum(e => e.NumeroAlunos ?? 0).ToString();
-        TxtTotalAgrupamentos.Text = visiveis.Where(e => e.AgrupamentoId != null).Select(e => e.AgrupamentoId).Distinct().Count().ToString();
-        TxtTotalEmObras.Text = visiveis.Count(e => e.Estado == EstadosEscola.EmObras).ToString();
-        TxtTotalPorGeocodificar.Text = visiveis.Count(e => e.Latitude == null || e.Longitude == null).ToString();
-
-        AtualizarDestaques(visiveis);
-
-        // ---- Gauges "Infraestrutura e Segurança" (4 níveis fixos) ----
         var total = visiveis.Count;
-        TxtTotalInfraestrutura.Text = total == 0
-            ? "% de escolas com cada característica (sem escolas a apresentar)"
-            : $"% de escolas com cada característica ({total} escolas)";
+        KpiEscolas.Valor = total.ToString("N0", Pt);
+        KpiEscolas.Progresso = _todas.Count == 0 ? 0 : total / (double)_todas.Count;
+        KpiEscolas.Rotulo = total == _todas.Count ? "escolas e JI" : $"de {_todas.Count} escolas e JI";
+        var alunos = visiveis.Sum(e => e.NumeroAlunos ?? 0);
+        KpiAlunos.Valor = alunos > 0 ? alunos.ToString("N0", Pt) : "—";
+        KpiAlunos.Rotulo = alunos > 0 ? "alunos" : "alunos (por preencher)";
+        KpiAgrupamentos.Valor = visiveis.Where(e => e.AgrupamentoId != null).Select(e => e.AgrupamentoId).Distinct().Count().ToString(Pt);
+        var obras = visiveis.Count(e => e.Estado == EstadosEscola.EmObras);
+        KpiEmObras.Valor = obras.ToString(Pt);
+        KpiEmObras.Progresso = total == 0 ? 0 : obras / (double)total;
+        var semCoord = visiveis.Count(e => e.Latitude == null || e.Longitude == null);
+        KpiPorGeocodificar.Valor = semCoord.ToString(Pt);
+        KpiPorGeocodificar.Progresso = total == 0 ? 0 : semCoord / (double)total;
 
-        void AtualizarGaugeInfraestrutura(LiveChartsCore.SkiaSharpView.WPF.PieChart gauge, TextBlock txt, int comCaracteristica, string corHex)
-        {
-            gauge.Series = DashboardView.ConstruirGaugePercentagem(comCaracteristica, total, corHex);
-            txt.Text = $"{comCaracteristica} / {total}";
-        }
-
-        AtualizarGaugeInfraestrutura(GaugeFibra, TxtGaugeFibra, visiveis.Count(e => e.TemInternetFibra), "#2AB7CA");
-        AtualizarGaugeInfraestrutura(GaugeCCTV, TxtGaugeCCTV, visiveis.Count(e => e.TemCCTV), "#8B5CF6");
-        AtualizarGaugeInfraestrutura(GaugeVPN, TxtGaugeVPN, visiveis.Count(e => e.TemVPN), "#F97316");
-        AtualizarGaugeInfraestrutura(GaugeBiblioteca, TxtGaugeBiblioteca, visiveis.Count(e => e.TemBiblioteca), "#22C55E");
-
-        // Versão compacta (Modo Compacto) do mesmo painel — 4 barras finas em vez dos 4 gauges
-        // acima. As colunas "Cheia"/"Vazia" de cada barra usam larguras em "*" (estrela), que se
-        // ajustam automaticamente à largura real do ecrã, em vez de pixels fixos. Sempre atualizadas
-        // (mesmo quando não visíveis) — mais simples do que só calcular quando _modoCompacto está
-        // ativo, e o custo é desprezável.
-        AtualizarBarraCompacta(ColBarraFibraCheia, ColBarraFibraVazia, TxtBarraFibra, visiveis.Count(e => e.TemInternetFibra), total);
-        AtualizarBarraCompacta(ColBarraCCTVCheia, ColBarraCCTVVazia, TxtBarraCCTV, visiveis.Count(e => e.TemCCTV), total);
-        AtualizarBarraCompacta(ColBarraVPNCheia, ColBarraVPNVazia, TxtBarraVPN, visiveis.Count(e => e.TemVPN), total);
-        AtualizarBarraCompacta(ColBarraBibliotecaCheia, ColBarraBibliotecaVazia, TxtBarraBiblioteca, visiveis.Count(e => e.TemBiblioteca), total);
-
-        // ---- Gauges dinâmicos (nº de valores variável, geridos em Dados Fixos) ----
-        AtualizarDistribuicaoPorCampo(visiveis, e => e.Tipo, PainelGaugesTipo, TxtTotalTipo, TxtSemTipo, "cada tipo de escola");
-        AtualizarDistribuicaoPorCampo(visiveis, e => e.Estado, PainelGaugesEstado, TxtTotalEstado, TxtSemEstado, "cada estado");
-    }
-
-    /// <summary>Cores usadas, por ordem, para os gauges de distribuição dinâmica (Tipo, Estado) —
-    /// como o nº de valores distintos varia consoante o que está configurado em Dados Fixos, não há
-    /// uma cor "própria" de cada valor: usa-se sempre a próxima cor desta paleta, pela ordem em que
-    /// aparecem (do mais para o menos comum), com "Outros" sempre em cinzento. Mesma paleta já usada
-    /// para o mesmo efeito em Views/EquipamentosWindow.xaml.cs.</summary>
-    private static readonly string[] PaletaDistribuicaoDinamica =
-    {
-        "#1D4ED8", "#D97706", "#15803D", "#B91C1C", "#7E22CE", "#0F766E", "#BE185D", "#0369A1"
-    };
-
-    /// <summary>Agrupa as escolas visíveis pelo valor devolvido por <paramref name="obterValor"/>
-    /// (Tipo ou Estado) e desenha um gauge por cada valor distinto encontrado, com a % sobre o
-    /// total de escolas COM esse campo preenchido. Só os 6 valores mais comuns aparecem
-    /// individualmente — o resto (se houver) é somado num único "Outros", para não sobrecarregar o
-    /// painel com valores residuais. Mesmo mecanismo (adaptado para Escola) já usado em "Sistemas
-    /// Operativos"/"Armazenamento" no módulo Equipamentos — ver
-    /// EquipamentosWindow.xaml.cs → AtualizarDistribuicaoPorCampo.</summary>
-    private void AtualizarDistribuicaoPorCampo(List<Escola> visiveis, Func<Escola, string?> obterValor,
-        WrapPanel painelDestino, TextBlock txtTotal, TextBlock txtSemDados, string descricaoCampo)
-    {
-        const int maximoIndividual = 6;
-
-        var comValor = visiveis
-            .Select(obterValor)
-            .Where(v => !string.IsNullOrWhiteSpace(v))
-            .Select(v => v!.Trim())
+        // Por agrupamento (sigla, para caber)
+        var porAgr = visiveis
+            .GroupBy(e => e.Agrupamento?.Nome ?? "Sem agrupamento")
+            .Select(g => (Nome: TitleCase(g.Key), Total: g.Count()))
+            .OrderByDescending(g => g.Total)
             .ToList();
-        var total = comValor.Count;
+        BarrasAgrupamento.Definir(porAgr.Select((g, i) => (g.Nome, (double)g.Total, PaletaAgrupamentos[i % PaletaAgrupamentos.Length])));
 
-        var grupos = comValor
-            .GroupBy(v => v)
+        // Por tipo
+        var porTipo = visiveis
+            .GroupBy(e => string.IsNullOrWhiteSpace(e.Tipo) ? "Sem tipo" : e.Tipo!.Trim())
             .Select(g => (Nome: g.Key, Total: g.Count()))
             .OrderByDescending(g => g.Total)
             .ToList();
+        BarrasTipo.Definir(porTipo.Select(g => (g.Nome, (double)g.Total,
+            g.Nome.Contains("Jardim", StringComparison.OrdinalIgnoreCase) ? "turquesa" :
+            g.Nome.Contains("Básica", StringComparison.OrdinalIgnoreCase) ? "azul" : "roxo")));
 
-        if (grupos.Count > maximoIndividual)
-        {
-            var principais = grupos.Take(maximoIndividual).ToList();
-            var restantes = grupos.Skip(maximoIndividual).Sum(g => g.Total);
-            principais.Add(("Outros", restantes));
-            grupos = principais;
-        }
+        // Infraestrutura
+        string Pct(int n) => total == 0 ? "" : $" · {n * 100.0 / total:0}%";
+        var fibra = visiveis.Count(e => e.TemInternetFibra);
+        var cctv = visiveis.Count(e => e.TemCCTV);
+        var vpn = visiveis.Count(e => e.TemVPN);
+        var bib = visiveis.Count(e => e.TemBiblioteca);
+        StatFibra.Valor = fibra.ToString(Pt); StatFibra.Rotulo = "fibra" + Pct(fibra);
+        StatCCTV.Valor = cctv.ToString(Pt); StatCCTV.Rotulo = "CCTV" + Pct(cctv);
+        StatVPN.Valor = vpn.ToString(Pt); StatVPN.Rotulo = "VPN" + Pct(vpn);
+        StatBiblioteca.Valor = bib.ToString(Pt); StatBiblioteca.Rotulo = "biblioteca" + Pct(bib);
 
-        txtTotal.Text = total == 0
-            ? $"% de escolas com {descricaoCampo} (sem escolas a apresentar)"
-            : $"% de escolas com {descricaoCampo} ({total} escolas)";
-
-        txtSemDados.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        painelDestino.Children.Clear();
-
-        for (var i = 0; i < grupos.Count; i++)
-        {
-            var (nome, parcela) = grupos[i];
-            var cor = nome == "Outros" ? "#9CA3AF" : PaletaDistribuicaoDinamica[i % PaletaDistribuicaoDinamica.Length];
-
-            if (_modoCompacto)
-            {
-                painelDestino.Children.Add(ConstruirBarraDistribuicao(nome, parcela, total, cor));
-                continue;
-            }
-
-            var painel = new StackPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 0, 10, 10) };
-            painel.Children.Add(new TextBlock
-            {
-                Text = nome, Style = (Style)FindResource("KpiLabelStyle"),
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center, FontWeight = FontWeights.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 110, TextAlignment = TextAlignment.Center
-            });
-            var gauge = new LiveChartsCore.SkiaSharpView.WPF.PieChart
-            {
-                Height = 110, Width = 110, InitialRotation = -225, MaxAngle = 270, MinValue = 0, MaxValue = 100,
-                Series = DashboardView.ConstruirGaugePercentagem(parcela, total, cor)
-            };
-            painel.Children.Add(gauge);
-            painel.Children.Add(new TextBlock
-            {
-                Text = $"{parcela} / {total}", FontSize = 10, HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                Foreground = (Brush)FindResource("BrushTextSecondary")
-            });
-            painelDestino.Children.Add(painel);
-        }
+        AtualizarDestaques(visiveis);
     }
 
-    /// <summary>Constrói uma linha "nome + barra fina + x/total" para o Modo Compacto das secções de
-    /// distribuição dinâmica ("Tipo de Escola", "Estado") — mesmo estilo visual das barras finas do
-    /// painel compacto de "Infraestrutura e Segurança" (ver PainelInfraestruturaCompacto no XAML),
-    /// mas montada em código porque o número de valores distintos é dinâmico (ali são sempre 4
-    /// barras fixas, declaradas no XAML). Réplica exata (adaptada ao alias WpfGrid) do método
-    /// homónimo em Views/EquipamentosWindow.xaml.cs.</summary>
-    private static WpfGrid ConstruirBarraDistribuicao(string nome, int parcela, int total, string corHex)
+    private static string TitleCase(string s) =>
+        s.Any(char.IsLower) ? s : Pt.TextInfo.ToTitleCase(s.ToLower(Pt));
+
+    // ---------------------------------------------------------------- escola selecionada
+
+    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        MostrarDetalhe(Grid.SelectedItem as Escola);
+
+    private void MostrarDetalhe(Escola? escola)
     {
-        var linha = new WpfGrid { Width = 260, Margin = new Thickness(0, 0, 0, 6) };
-        linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-        linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-
-        var txtNome = new TextBlock
+        if (escola == null)
         {
-            Text = nome, VerticalAlignment = VerticalAlignment.Center, FontSize = 12,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        WpfGrid.SetColumn(txtNome, 0);
+            PainelDetalhe.Visibility = Visibility.Collapsed;
+            TxtDetalheVazio.Visibility = Visibility.Visible;
+            return;
+        }
+        PainelDetalhe.Visibility = Visibility.Visible;
+        TxtDetalheVazio.Visibility = Visibility.Collapsed;
 
-        var percentagem = total == 0 ? 0 : parcela * 100.0 / total;
-        var barraContainer = new WpfGrid { Height = 6, Margin = new Thickness(8, 0, 8, 0) };
-        WpfGrid.SetColumn(barraContainer, 1);
-        barraContainer.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)), CornerRadius = new CornerRadius(3) });
-        var barraInterna = new WpfGrid();
-        barraInterna.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(percentagem, GridUnitType.Star) });
-        barraInterna.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - percentagem, GridUnitType.Star) });
-        var barraCheia = new Border
+        TxtDetNome.Text = escola.Nome;
+        var local = string.Join(" · ", new[] { escola.Freguesia, escola.Localidade }.Where(t => !string.IsNullOrWhiteSpace(t)).Distinct());
+        if (escola.DistanciaKmSede is double km) local += $" · {km.ToString("0.0", Pt)} km da sede";
+        TxtDetLocal.Text = string.IsNullOrWhiteSpace(local) ? "Localização por preencher" : local;
+        TxtDetTelefone.Text = string.IsNullOrWhiteSpace(escola.Telefone) ? "sem telefone" : escola.Telefone;
+        TxtDetEmail.Text = string.IsNullOrWhiteSpace(escola.Email) ? "sem email" : escola.Email;
+
+        var ano = DateTime.Today.Year;
+        var id = escola.Id;
+
+        var equipamento = App.Db.Equipamentos.AsNoTracking().Where(q => q.EscolaId == id).Select(q => q.Tipo).ToList();
+        DetEquip.Valor = equipamento.Count.ToString(Pt);
+        BarrasDetEquip.Definir(equipamento
+            .GroupBy(t => string.IsNullOrWhiteSpace(t) ? "Outro" : t!.Trim())
+            .Select(g => (g.Key, (double)g.Count(), "roxo"))
+            .OrderByDescending(g => g.Item2)
+            .Take(6));
+
+        var intervAno = App.Db.Intervencoes.AsNoTracking().Where(i => i.EscolaId == id && i.Ano == ano).Select(i => i.Mes).ToList();
+        DetInterv.Valor = intervAno.Count.ToString(Pt);
+        CartaoDetMeses.Header = $"Intervenções por mês · {ano}";
+        ColunasDetMeses.Definir(Enumerable.Range(1, 12).Select(m => (Meses[m - 1], (double)intervAno.Count(x => x == m))),
+            destaque: DateTime.Today.Month - 1);
+
+        DetPedidos.Valor = App.Db.PedidosIntervencao.AsNoTracking().Count(p => p.EscolaId == id &&
+            (p.Estado == EstadoPedido.Pendente || p.Estado == EstadoPedido.EmAndamento || p.Estado == EstadoPedido.EmEspera)).ToString(Pt);
+        DetRecolhidos.Valor = App.Db.EquipamentosRecolhidos.AsNoTracking().Count(r => r.DataEntrega == null && r.Equipamento != null && r.Equipamento.EscolaId == id).ToString(Pt);
+
+        ListaDetHistorico.Children.Clear();
+        var ultimas = App.Db.Intervencoes.AsNoTracking().Where(i => i.EscolaId == id)
+            .OrderByDescending(i => i.Data).Take(4).Select(i => new { i.Data, i.Descricao }).ToList();
+        if (ultimas.Count == 0)
         {
-            Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(corHex)!),
-            CornerRadius = new CornerRadius(3)
-        };
-        WpfGrid.SetColumn(barraCheia, 0);
-        barraInterna.Children.Add(barraCheia);
-        barraContainer.Children.Add(barraInterna);
-
-        var txtValor = new TextBlock
+            var vazio = new TextBlock { Text = "Ainda sem intervenções registadas.", FontSize = 12 };
+            vazio.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextSecondary");
+            ListaDetHistorico.Children.Add(vazio);
+        }
+        foreach (var u in ultimas)
         {
-            Text = $"{parcela} / {total}", FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80))
-        };
-        WpfGrid.SetColumn(txtValor, 2);
-
-        linha.Children.Add(txtNome);
-        linha.Children.Add(barraContainer);
-        linha.Children.Add(txtValor);
-        return linha;
+            var linha = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var data = new TextBlock { Text = u.Data.ToString("dd MMM", Pt), Width = 52, FontSize = 12, FontWeight = FontWeights.Bold };
+            data.SetResourceReference(TextBlock.ForegroundProperty, "BrushPrimaryText");
+            DockPanel.SetDock(data, Dock.Left);
+            var texto = (u.Descricao ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            var desc = new TextBlock { Text = texto, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxHeight = 34, TextTrimming = TextTrimming.WordEllipsis, ToolTip = texto };
+            desc.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextPrimary");
+            linha.Children.Add(data);
+            linha.Children.Add(desc);
+            ListaDetHistorico.Children.Add(linha);
+        }
     }
 
-    /// <summary>Ajusta a largura preenchida de uma barra fina do painel compacto de "Infraestrutura
-    /// e Segurança" (ver <see cref="AtualizarResumo"/>) para refletir a percentagem de
-    /// <paramref name="parcela"/> sobre <paramref name="total"/>, e atualiza o texto "x / total" ao
-    /// lado. Réplica exata do método homónimo em Views/EquipamentosWindow.xaml.cs.</summary>
-    private static void AtualizarBarraCompacta(ColumnDefinition colCheia, ColumnDefinition colVazia, TextBlock txt, int parcela, int total)
+    private void DetEditar_Click(object sender, RoutedEventArgs e) => EditarSelecionada();
+
+    private void DetHistorico_Click(object sender, RoutedEventArgs e)
     {
-        var percentagem = total == 0 ? 0 : (parcela * 100.0 / total);
-        colCheia.Width = new GridLength(percentagem, GridUnitType.Star);
-        colVazia.Width = new GridLength(100 - percentagem, GridUnitType.Star);
-        txt.Text = $"{parcela} / {total}";
+        if (Grid.SelectedItem is not Escola escola) return;
+        new HistoricoIntervencoesEscolaWindow(escola) { Owner = this }.ShowDialog();
+        MostrarDetalhe(escola);
     }
+
+    private void EditarSelecionada()
+    {
+        if (Grid.SelectedItem is not Escola escola) return;
+        var janela = new EscolaEditWindow(escola) { Owner = this };
+        janela.ShowDialog();
+        if (janela.Sucesso) RecarregarGrid();
+    }
+
+    // ---------------------------------------------------------------- disposição
+
+    /// <summary>Em ecrãs estreitos recolhe primeiro os indicadores da esquerda e depois o
+    /// resumo da direita, para a lista nunca ficar espremida.</summary>
+    private void ZonaCorpo_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var largura = e.NewSize.Width;
+        var mostrarEsquerda = largura >= 1180;
+        var mostrarDireita = largura >= 900;
+        ColEsquerda.Width = mostrarEsquerda ? new GridLength(260) : new GridLength(0);
+        ColEspaco1.Width = mostrarEsquerda ? new GridLength(12) : new GridLength(0);
+        ZonaEsquerda.Visibility = mostrarEsquerda ? Visibility.Visible : Visibility.Collapsed;
+        ColDireita.Width = mostrarDireita ? new GridLength(largura >= 1500 ? 380 : 330) : new GridLength(0);
+        ColEspaco2.Width = mostrarDireita ? new GridLength(12) : new GridLength(0);
+        ZonaDireita.Visibility = mostrarDireita ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void FiltroRapido_Checked(object sender, RoutedEventArgs e) => AplicarFiltro((Grid?.SelectedItem as Escola)?.Id);
 
     /// <summary>Destaques cruzados com outros módulos: escola com mais equipamento instalado, mais
     /// pedidos de intervenção em aberto e mais intervenções registadas (histórico completo, sem
@@ -357,8 +321,8 @@ public partial class EscolasWindow : Window
         painel.Visibility = Visibility.Visible;
     }
 
-    private void Filtro_Changed(object sender, SelectionChangedEventArgs e) => AplicarFiltro();
-    private void Filtro_TextChanged(object sender, TextChangedEventArgs e) => AplicarFiltro();
+    private void Filtro_Changed(object sender, SelectionChangedEventArgs e) => AplicarFiltro((Grid?.SelectedItem as Escola)?.Id);
+    private void Filtro_TextChanged(object sender, TextChangedEventArgs e) => AplicarFiltro((Grid?.SelectedItem as Escola)?.Id);
 
     private void Inserir_Click(object sender, RoutedEventArgs e)
     {
@@ -367,14 +331,7 @@ public partial class EscolasWindow : Window
         if (janela.Sucesso) RecarregarGrid();
     }
 
-    private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (Grid.SelectedItem is not Escola escola) return;
-
-        var janela = new EscolaEditWindow(escola) { Owner = this };
-        janela.ShowDialog();
-        if (janela.Sucesso) RecarregarGrid();
-    }
+    private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => EditarSelecionada();
 
     private void Relatorio_Click(object sender, RoutedEventArgs e)
     {

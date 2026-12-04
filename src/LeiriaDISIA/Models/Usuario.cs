@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace LeiriaDISIA.Models;
 
 public enum PerfilUtilizador
@@ -54,4 +56,38 @@ public class Usuario
 
     public DateTime DataCriacao { get; set; } = DateTime.Now;
     public DateTime? UltimoLogin { get; set; }
+
+    // ---- v16.34: textos para os cartões de utilizador (Administração) — não gravados ----
+
+    [NotMapped]
+    public string Iniciais
+    {
+        get
+        {
+            var partes = (string.IsNullOrWhiteSpace(NomeCompleto) ? NomeUtilizador : NomeCompleto)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (partes.Length == 0) return "?";
+            var ini = partes.Length == 1 ? partes[0][..Math.Min(2, partes[0].Length)] : $"{partes[0][0]}{partes[^1][0]}";
+            return ini.ToUpperInvariant();
+        }
+    }
+
+    [NotMapped] public string LinhaPerfil => $"@{NomeUtilizador} · {Perfil switch { PerfilUtilizador.Administrador => "Administrador", PerfilUtilizador.Guest => "Consulta", _ => "Utilizador" }}";
+    [NotMapped] public string EstadoTexto => Ativo ? "Ativo" : "Inativo";
+
+    [NotMapped]
+    public string UltimoAcessoTexto => UltimoLogin is not { } d
+        ? "Último acesso: nunca entrou"
+        : d.Date == DateTime.Today ? $"Último acesso: hoje, {d:HH:mm}"
+        : d.Date == DateTime.Today.AddDays(-1) ? $"Último acesso: ontem, {d:HH:mm}"
+        : $"Último acesso: {d:dd-MM-yyyy HH:mm}";
+
+    /// <summary>Cor do cartão: por perfil, cinzento quando inativo.</summary>
+    [NotMapped]
+    public string CorCartao => !Ativo ? "cinza" : Perfil switch
+    {
+        PerfilUtilizador.Administrador => "indigo",
+        PerfilUtilizador.Guest => "ambar",
+        _ => "turquesa"
+    };
 }

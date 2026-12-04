@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
 using LeiriaDISIA.Models;
+using Microsoft.EntityFrameworkCore;
 using LeiriaDISIA.Services;
 
 namespace LeiriaDISIA.Views;
@@ -13,39 +15,53 @@ public partial class ContactoEditWindow : Window
     {
         InitializeComponent();
 
-        // SizeToContent cresce até caber sempre todo o conteúdo, sem deixar nenhum campo por
-        // mostrar — trava-se aqui esse crescimento no limite da área de trabalho disponível, para
-        // nunca ultrapassar o ecrã (mesmo padrão já usado em Views/PedidoEditWindow.xaml.cs).
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
-
         // Perfil Guest (Services/SessaoAtual.PodeEditar): não pode criar/editar/eliminar
         // registos - fecha-se logo a seguir a abrir, com um aviso, em vez de deixar o
         // formulário aberto só para descobrir mais tarde que não consegue gravar nada.
         if (LeiriaDISIA.Services.PermissoesService.BloquearAberturaSeGuest(this)) return;
-        // 1.2.1: tinge a barra de titulo nativa com um tom azul sobrio, consistente com a
-        // identidade da aplicacao - ver Services/TitleBarService.cs. A janela continua nativa;
-        // mover, minimizar, maximizar, fechar e o comportamento modal nao sao afetados.
-        SourceInitialized += (_, _) => TitleBarService.AplicarCorSobria(this);
 
         _existente = contacto;
 
-        CmbEscola.ItemsSource = App.Db.Escolas.Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
+        var escolas = App.Db.Escolas.Include(e => e.Agrupamento)
+            .Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
+        SelEscola.ItemsSource = escolas;
+        SelEscola.SelectionChanged += (_, _) => { AtualizarResumoEscola(); AtualizarPassos(); };
 
-        if (contacto == null)
+        if (contacto != null)
         {
-            TxtTitulo.Text = "Novo Contacto";
-            return;
+            Gaveta.Titulo = "Editar Contacto";
+            TxtNome.Text = contacto.Nome;
+            SelEscola.SelectedItem = escolas.FirstOrDefault(x => x.Id == contacto.EscolaId);
+            TxtEntidadeExterna.Text = contacto.EntidadeExterna;
+            TxtFuncao.Text = contacto.Funcao;
+            TxtTelefone.Text = contacto.Telefone;
+            TxtTelemovel.Text = contacto.Telemovel;
+            TxtEmail.Text = contacto.Email;
+            TxtObservacoes.Text = contacto.Observacoes;
         }
+        AtualizarPassos();
+        Loaded += (_, _) => TxtNome.Focus();
+    }
 
-        TxtTitulo.Text = "Editar Contacto";
-        TxtNome.Text = contacto.Nome;
-        CmbEscola.SelectedItem = ((List<Escola>)CmbEscola.ItemsSource).FirstOrDefault(x => x.Id == contacto.EscolaId);
-        TxtEntidadeExterna.Text = contacto.EntidadeExterna;
-        TxtFuncao.Text = contacto.Funcao;
-        TxtTelefone.Text = contacto.Telefone;
-        TxtTelemovel.Text = contacto.Telemovel;
-        TxtEmail.Text = contacto.Email;
-        TxtObservacoes.Text = contacto.Observacoes;
+    private void Campo_Changed(object sender, TextChangedEventArgs e) => AtualizarPassos();
+
+    private void AtualizarPassos()
+    {
+        if (Gaveta == null || SelEscola == null || TxtEntidadeExterna == null) return;
+        Gaveta.PassoAtual = string.IsNullOrWhiteSpace(TxtNome.Text) ? 1
+            : SelEscola.SelectedItem == null && string.IsNullOrWhiteSpace(TxtEntidadeExterna.Text) ? 2 : 3;
+    }
+
+    private void AtualizarResumoEscola()
+    {
+        if (SelEscola.SelectedItem is not Escola escola) return;
+        var outros = App.Db.Contactos.Count(c => c.EscolaId == escola.Id && (_existente == null || c.Id != _existente.Id));
+        SelEscola.Resumo = outros switch
+        {
+            0 => "Ainda sem contactos registados nesta escola",
+            1 => "Já tem 1 outro contacto registado",
+            _ => $"Já tem {outros} outros contactos registados"
+        };
     }
 
     private void Cancelar_Click(object sender, RoutedEventArgs e)
@@ -74,7 +90,7 @@ public partial class ContactoEditWindow : Window
         }
 
         contacto.Nome = TxtNome.Text.Trim();
-        contacto.EscolaId = (CmbEscola.SelectedItem as Escola)?.Id;
+        contacto.EscolaId = SelEscola.SelectedItem?.Id;
         contacto.EntidadeExterna = string.IsNullOrWhiteSpace(TxtEntidadeExterna.Text) ? null : TxtEntidadeExterna.Text.Trim();
         contacto.Funcao = TxtFuncao.Text;
         contacto.Telefone = TxtTelefone.Text;

@@ -39,9 +39,36 @@
                             <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#1F4E79" />
                             <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E2E8F0" />
                         </ResourceDictionary>
+                        <!-- v16.22: equivalente para o tema escuro (ThemeManager → Dark). -->
+                        <ResourceDictionary x:Key="Dark" ui:ThemeDictionary.Key="Dark">
+                            <SolidColorBrush x:Key="TextControlBackground" Color="#0E192C" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#122038" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0E192C" />
+                            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#142036" />
+                            <SolidColorBrush x:Key="TextControlForeground" Color="#E2E8F0" />
+                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#E2E8F0" />
+                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F1F5F9" />
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#334766" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#4A6285" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2AB7CA" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#22314D" />
+                            <SolidColorBrush x:Key="ComboBoxBackground" Color="#0E192C" />
+                            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#122038" />
+                            <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#0E192C" />
+                            <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#142036" />
+                            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#334766" />
+                            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#4A6285" />
+                            <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#2AB7CA" />
+                            <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#22314D" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#111D33" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#22314D" />
+                        </ResourceDictionary>
                     </ui:ThemeResources.ThemeDictionaries>
                 </ui:ThemeResources>
                 <ui:XamlControlsResources />
+                <!-- v16.22: paleta de cores (trocada pelo ThemeService: CoresClaro ↔ CoresEscuro)
+                     seguida dos estilos, que leem as cores sempre com DynamicResource. -->
+                <ResourceDictionary Source="Themes/CoresClaro.xaml" />
                 <ResourceDictionary Source="Themes/ModernTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <conv:HexColorToBrushConverter x:Key="HexColorToBrushConverter" />
