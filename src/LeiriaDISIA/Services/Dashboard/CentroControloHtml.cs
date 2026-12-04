@@ -37,7 +37,7 @@ body.escuro #raiz{background:radial-gradient(1200px 700px at 85% -10%,#12305A55,
 .claro .topo h1{color:#0F2A44}.escuro .topo h1{color:#F1F5F9}
 .topo .sit{font-size:16px;margin-bottom:5px;opacity:.75}
 .topo .dir{margin-left:auto;display:flex;gap:8px;align-items:center}
-.chip{padding:6px 14px;border-radius:999px;font-size:13px;border:1px solid;cursor:default}
+.chip{padding:6px 14px;border-radius:8px;font-size:13px;border:1px solid;cursor:default}
 .chip.btn{cursor:pointer}
 .claro .chip{background:#fff;border-color:#E2E8F0;color:#64748B}.escuro .chip{background:#111C31;border-color:#22314D;color:#94A3B8}
 .claro .chip.btn:hover{border-color:#2E75B6;color:#1F4E79}.escuro .chip.btn:hover{border-color:#2AB7CA;color:#E8EEF7}
@@ -86,13 +86,13 @@ body.escuro #raiz{background:radial-gradient(1200px 700px at 85% -10%,#12305A55,
 .card h2 i{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;color:#fff;flex:none}
 .card .s{font-size:12.5px;margin:3px 0 8px 40px;opacity:.75}
 .card .tabs{position:absolute;right:16px;top:14px;display:flex;gap:4px}
-.card .tabs span{font-size:12px;padding:4px 10px;border-radius:999px;cursor:pointer}
+.card .tabs span{font-size:12px;padding:4px 10px;border-radius:6px;cursor:pointer}
 .claro .card .tabs span{background:#F1F5F9;color:#64748B}.escuro .card .tabs span{background:#1A2740;color:#94A3B8}
 .card .tabs span.on{background:#0F2A44;color:#fff}.escuro .card .tabs span.on{background:#2AB7CA;color:#04121C}
 .corpo{flex:1;min-height:0;display:flex;flex-direction:column}
 .lista .it{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid;font-size:13px}
 .claro .lista .it{border-color:#F1F5F9}.escuro .lista .it{border-color:#1A2740}
-.badge{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.badge{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:5px;white-space:nowrap}
 .mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .mini div{border-radius:12px;padding:8px 10px;border-left:4px solid}
 .claro .mini div{background:#F8FAFC}.escuro .mini div{background:#142036}
@@ -160,7 +160,7 @@ addEventListener('resize',ajustar);
 
 function spark(v,cor){v=(v||[]).map(x=>x||0);if(v.length<2)return '';const w=300,h=42,mx=maxi(v);const pts=v.map((x,i)=>[i*(w/(v.length-1)),h-4-(h-10)*x/mx]);const l=pts.map(p=>p.join(',')).join(' ');
  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polygon points="0,${h} ${l} ${w},${h}" fill="${cor}" fill-opacity=".18"/><polyline points="${l}" fill="none" stroke="${cor}" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>`}
-function anel(p,cor,t=62){p=Math.max(0,Math.min(100,p||0));const r=t/2-6,c=2*Math.PI*r;return `<svg class="anel" width="${t}" height="${t}"><circle cx="${t/2}" cy="${t/2}" r="${r}" stroke="#ffffff22" stroke-width="8" fill="none"/><circle cx="${t/2}" cy="${t/2}" r="${r}" stroke="${cor}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 ${t/2} ${t/2})"/><text x="50%" y="55%" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">${N(p)}%</text></svg>`}
+function anel(p,cor,t=62,rot){p=Math.max(0,Math.min(100,p||0));const r=t/2-6,c=2*Math.PI*r;return `<svg class="anel" width="${t}" height="${t}"><circle cx="${t/2}" cy="${t/2}" r="${r}" stroke="#ffffff22" stroke-width="8" fill="none"/><circle cx="${t/2}" cy="${t/2}" r="${r}" stroke="${cor}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 ${t/2} ${t/2})"/><text x="50%" y="${rot?'48%':'55%'}" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">${N(p)}%</text>${rot?`<text x="50%" y="68%" text-anchor="middle" fill="#ffffffb0" font-size="8" font-weight="600">${rot}</text>`:''}</svg>`}
 // Mês ainda em curso: compara com o mesmo período do mês anterior (dia 1 até hoje)
 function variacao(a,b,bParcial,menorMelhor=false){const parcial=!D.mesCompleto&&bParcial!=null;const ref=parcial?bParcial:b;const alvo=parcial?`1–${D.diaHoje} de ${esc(D.mesAnteriorNome)}`:esc(D.mesAnteriorNome);
  if(!ref)return a?`<span class="neutro">sem registos</span> em ${alvo}`:`mês em curso (dia ${D.diaHoje})`;const pct=Math.round(100*(a-ref)/ref);if(pct===0)return `<span class="neutro">=</span> igual a ${alvo}`;const bom=menorMelhor?pct<0:pct>0;return `<span class="${bom?'up':'down'}">${pct>0?'▲':'▼'} ${Math.abs(pct)}%</span> face a ${alvo}`}
@@ -170,20 +170,25 @@ const mesesMedia=()=>{const m=D.mesesDecorridos||12;return D.mesCompleto||m===1?
 function hero(){
  const m=D.mesesDecorridos||12, porMes=D.porMes.slice(0,m), acum=[];porMes.reduce((s,v)=>{acum.push(s+v);return s+v},0);
  const pe=D.ped||{};const dPed=(pe.inicio??0)-(pe.fim??0);
- const tm=pe.tmMes!=null?N(pe.tmMes,1)+'<small>dias</small>':'—';
- let tmD='';if(pe.tmMes!=null&&pe.tmAnt!=null){const df=pe.tmAnt-pe.tmMes;tmD=`<span class="${df>=0?'up':'down'}">${df>=0?'▼':'▲'} ${N(Math.abs(df),1)} d</span> face a ${esc(D.mesAnteriorNome)} · `}
- tmD+=pe.tmAno!=null?`ano ${N(pe.tmAno,1)} d`:'';
+ // v16.46: taxa de conclusão do mês = concluídos / (em aberto no início + recebidos no mês)
+ const aTratar=(pe.inicio??0)+(pe.rec??0);const taxa=aTratar>0?Math.min(100,100*(pe.concl??0)/aTratar):null;
+ // v16.44: valor, mediana e anel sobre a MESMA população — pedidos concluídos neste mês
+ const tm=pe.tmConcl!=null?N(pe.tmConcl,1)+'<small>dias</small>':'—';
+ // linha 1: base do valor grande; linha 2: pedidos FEITOS no mês (rapidez com os novos) e média do ano
+ let tmD='';if(pe.concl>0){tmD=`${N(pe.concl)} concluídos em ${esc(D.mesNome)}`+(pe.mediana!=null?` · mediana ${N(pe.mediana,1)} d`:'')}
+ const tm2=[pe.tmMes!=null?`feitos em ${esc(D.mesNome)}: <b>${N(pe.tmMes,1)} d</b>`:'',pe.tmAno!=null?`ano ${N(pe.tmAno,1)} d`:''].filter(x=>x).join(' · ');
+ if(tm2)tmD+=(tmD?'<br>':'')+tm2;
  const k=[
   {r:'Intervenções · '+D.mesNome,v:N(D.intervMes),d:variacao(D.intervMes,D.intervMesAnt,D.intervMesAntParcial),s:spark(porMes,'#2AB7CA')},
   {r:'Intervenções em '+D.ano,v:N(D.intervAno),d:`média de ${N(soma(D.porMes.slice(0,mesesMedia()))/mesesMedia(),1)} por mês${D.mesCompleto?'':' (meses completos)'}`,s:spark(acum,'#9FD3F0')},
   {r:'Escolas apoiadas no ano',v:N(D.escolasAno)+`<small>/ ${N(D.escolasAtivas)}</small>`,d:`${N(D.escolasMes)} escolas em ${esc(D.mesNome)}`,a:anel(D.escolasAtivas?100*D.escolasAno/D.escolasAtivas:0,'#2AB7CA')},
-  {r:'Pedidos em aberto',v:N(pe.fim),d:dPed===0?`igual ao início do mês (${N(pe.inicio)})`:`<span class="${dPed>0?'up':'down'}">${dPed>0?'▼':'▲'} ${Math.abs(dPed)}</span> desde o início do mês (${N(pe.inicio)})`,s:spark((pe.abertoPorMes||[]).slice(0,m),'#F59E0B')},
-  {r:'Tempo médio de conclusão',v:tm,d:tmD||'sem pedidos concluídos este mês',a:pe.pct7!=null?anel(pe.pct7,'#4ADE80'):''},
+  {r:'Pedidos em aberto',v:N(pe.fim),d:dPed===0?`igual ao início do mês (${N(pe.inicio)})`:`<span class="${dPed>0?'up':'down'}">${dPed>0?'▼':'▲'} ${Math.abs(dPed)}</span> desde o início do mês (${N(pe.inicio)})`,s:spark((pe.abertoPorMes||[]).slice(0,m),'#F59E0B'),a:taxa!=null?`<span title="Pedidos concluídos em ${esc(D.mesNome)} (${N(pe.concl)}) sobre os pedidos a tratar no mês: em aberto no início (${N(pe.inicio)}) + recebidos (${N(pe.rec)})">${anel(taxa,'#FBBF24',62,'concluídos')}</span>`:''},
+  {r:'Tempo médio de conclusão · '+D.mesNome,v:tm,d:tmD||'sem pedidos concluídos este mês',a:pe.pct7!=null?`<span title="Pedidos concluídos em ${esc(D.mesNome)} resolvidos em até 7 dias">${anel(pe.pct7,'#4ADE80',62,'≤ 7 dias')}</span>`:''},
   {r:'Atividades DISIA · mês',v:N(D.disiaMes),d:variacao(D.disiaMes,D.disiaAnt,D.disiaAntParcial),s:spark((D.disiaPorMes||[]).slice(0,m),'#C4B5FD')},
   {r:'Quilómetros no ano',v:N(D.kmAno),d:`${N(D.kmMes)} km em ${N(D.diasMes)} dias no terreno este mês`,s:spark((D.kmPorMes||[]).slice(0,m),'#9FD3F0')},
   {c:'so-compacta',r:'Equipamento obsoleto',v:N(D.obsoletos),d:`de ${N((D.parque||{}).total)} equipamentos em uso`,a:anel((D.parque||{}).total?100*D.obsoletos/D.parque.total:0,'#FCA5A5')}];
  document.getElementById('hero').innerHTML=k.map(x=>`<div class="hk ${x.c||''}"><div class="r">${x.r}</div><div class="v">${x.v}</div><div class="d">${x.d}</div>${x.s||''}${x.a||''}</div>`).join('');
- document.getElementById('faixa').innerHTML=[[D.agrupamentos,'agrupamentos'],[D.escolasAtivas,'escolas e JI ativos'],[D.edificios,'edifícios'],[D.jiIntegrados,'JI integrados'],[D.jiIsolados,'JI isolados'],[D.totalHistorico,'intervenções no histórico'],[D.recolhidos,'computadores recolhidos'],[D.aguardam,'a aguardar entrega']]
+ document.getElementById('faixa').innerHTML=[[D.agrupamentos,'agrupamentos'],[D.escolasAtivas,'escolas e JI ativos'],[D.edificios,'edifícios'],[D.jiIntegrados,'JI integrados'],[D.jiIsolados,'JI isolados'],[D.totalHistorico,'intervenções no histórico'+(D.historicoPorRever?` · <span title="Intervenções com data inválida (ex.: 1900) ou futura — não contadas; corrija a data no módulo Intervenções" style="color:#F59E0B">${N(D.historicoPorRever)} com data por rever</span>`:'')],[D.recolhidos,'computadores recolhidos'],[D.aguardam,'a aguardar entrega']]
   .map(x=>`<div class="m"><b>${N(x[0])}</b><span>${x[1]}</span></div>`).join('');
 }
 
@@ -286,7 +291,7 @@ function pendentes(){
  let h=`<div class="mini" style="grid-template-columns:repeat(3,1fr)"><div style="border-color:#DC2626"><b>${N(D.pedidosNaoConcluidos)}</b><span>pedidos não concluídos</span></div><div style="border-color:#F59E0B"><b>${N(D.atividadesNaoConcluidas)}</b><span>atividades DISIA por concluir</span></div><div style="border-color:#2AB7CA"><b>${N(D.recolhidos)}</b><span>computadores fora da escola</span></div></div>`;
  const t=esc1+disi;h+=`<div style="margin-top:14px;font-size:12.5px;font-weight:700;color:${P.forte}">Pendentes — escola vs. DISIA</div>`;
  if(t){h+=`<div style="display:flex;height:26px;border-radius:8px;overflow:hidden;margin-top:6px">${esc1?`<div style="width:${100*esc1/t}%;background:#F59E0B;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center">${esc1}</div>`:''}${disi?`<div style="width:${100*disi/t}%;background:#7C3AED;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center">${disi}</div>`:''}</div>
-  <div style="display:flex;gap:14px;margin-top:5px;font-size:11.5px;color:${P.suave}"><span><b style="color:#F59E0B">■</b> Escola: pedidos por atender</span><span><b style="color:#7C3AED">■</b> DISIA: equipamento por entregar e atividades pendentes</span></div>`}
+  <div style="display:flex;gap:14px;margin-top:5px;font-size:11.5px;color:${P.suave}"><span><b style="color:#F59E0B">■</b> Escola: pedidos não concluídos</span><span><b style="color:#7C3AED">■</b> DISIA: atividades por concluir e equipamento por devolver (sem atividade em curso)</span></div>`}
  else h+=`<div style="margin-top:6px;font-size:12.5px;color:${P.suave}">Nada pendente.</div>`;
  function destaque(rot,o,cor){return `<div style="margin-top:12px;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:${P.trilho2}"><div style="width:44px;height:44px;border-radius:12px;background:${cor};color:#fff;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">${N(o.v)}</div><div style="min-width:0"><div style="font-size:11.5px;color:${P.suave}">${rot}</div><div class="trunc" style="font-size:13.5px;font-weight:700;color:${P.forte}">${esc(o.n)}</div></div></div>`}
  const te=D.topEscolaSempre||{},ta=D.topAgrupamentoSempre||{};

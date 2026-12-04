@@ -42,6 +42,22 @@ public class Intervencao
     public ICollection<IntervencaoEquipamento> EquipamentosIntervencionados { get; set; } = new List<IntervencaoEquipamento>();
 
     public string CorEstado => EstadoCores.CorEstadoIntervencao(Estado);
+
+    // v16.36: ícone e texto do estado para a lista do módulo (só leitura — não gravados)
+    public string IconeEstado => Estado switch
+    {
+        EstadoIntervencao.Fechada => "check",
+        EstadoIntervencao.Pendente => "alerta",
+        EstadoIntervencao.EmProgresso => "raio",
+        EstadoIntervencao.EmEspera => "relogio",
+        _ => "fechar"
+    };
+    public string EstadoTexto => Estado switch
+    {
+        EstadoIntervencao.EmProgresso => "Em progresso",
+        EstadoIntervencao.EmEspera => "Em espera",
+        _ => Estado.ToString()
+    };
 }
 
 /// <summary>

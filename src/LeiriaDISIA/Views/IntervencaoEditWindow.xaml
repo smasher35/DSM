@@ -1,195 +1,334 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:LeiriaDISIA.Services" x:Class="LeiriaDISIA.Views.IntervencaoEditWindow" Title="Intervenção" Height="965" Width="1528" MinHeight="640" MinWidth="1100" WindowStartupLocation="CenterOwner" ResizeMode="CanResize" Background="{DynamicResource BrushBackground}">
-    <Grid Margin="20,16,20,16">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:LeiriaDISIA.Services" x:Class="LeiriaDISIA.Views.IntervencaoEditWindow" Title="Intervenção" Height="965" Width="1880" MinHeight="640" MinWidth="1280" WindowStartupLocation="CenterScreen" ResizeMode="CanResize" Background="{DynamicResource BrushBackground}">
+    <!-- v16.36: novo desenho em 4 colunas (Escola e pedido · Intervenção · Equipamento envolvido ·
+         Equipamento da escola), dimensionado para caber num só ecrã (ver o construtor). -->
+    <Window.Resources>
+        <!-- Linha de equipamento já posto na intervenção (as quatro listas da coluna 3) -->
+        <DataTemplate x:Key="ModeloLinhaEquip">
+            <Border Background="{DynamicResource BrushSurfaceAlt}" CornerRadius="9" Padding="8,6" Margin="0,0,0,6">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Width="26" Height="26" Padding="0" VerticalAlignment="Center" Click="RemoverLinhaEquip_Click"
+                            Background="Transparent" BorderThickness="0" ToolTip="Remover da intervenção">
+                        <services:Icone Nome="fechar" FontSize="10" Foreground="{DynamicResource BrushTextMuted}"/>
+                    </Button>
+                    <services:IconeTile DockPanel.Dock="Left" Tamanho="28" Suave="True" Nome="{Binding Icone}" Cor="{Binding Cor}" Margin="0,0,9,0"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Descricao}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushTextPrimary}" ToolTip="{Binding Descricao}"/>
+                        <TextBlock Text="{Binding Detalhe}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushTextMuted}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Botão "+ Adicionar" das secções de equipamento -->
+        <Style x:Key="BotaoAdicionarSecao" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Contador redondo ao lado do título de cada secção -->
+        <Style x:Key="ChipContador" TargetType="Border">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="8,1"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource BrushSurfaceAlt}"/>
+        </Style>
+
+        <!-- Aviso de lista vazia (tracejado), visível só quando a lista não tem itens -->
+        <Style x:Key="VazioTracejado" TargetType="Grid">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20,14,20,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border Grid.Row="0" Style="{StaticResource DialogoCabecalho}" Margin="0,0,0,14">
-            <DockPanel>
-                <Border Style="{StaticResource DialogoIcone}"><services:Icone Nome="intervencao" FontSize="19" Foreground="White"/></Border>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="TxtTitulo" Text="Registar Intervenção" Style="{StaticResource DialogoTituloStyle}"/>
-                    <TextBlock Text="Escola, data, áreas de intervenção, equipamento e descrição" Style="{StaticResource DialogoSubtituloStyle}"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
+
+        <!-- ===================== CABEÇALHO ===================== -->
+        <HeaderedContentControl x:Name="HeroIntervencao" Grid.Row="0" Style="{StaticResource ModuloHero2}" Tag="intervencao" Margin="0,0,0,12"
+                                services:LayoutModerno.Cor="ambar" services:LayoutModerno.Subtitulo="Escolha a escola, descreva a intervenção e indique o equipamento envolvido"
+                                services:LayoutModerno.TextoBotao="✕  Fechar" ButtonBase.Click="Cancelar_Click">
+            <HeaderedContentControl.Header>
+                <TextBlock x:Name="TxtTitulo" Text="Registar Intervenção" TextTrimming="CharacterEllipsis"/>
+            </HeaderedContentControl.Header>
+            <services:GrelhaAdaptavel MinLarguraItem="150" Espaco="8">
+                <services:KpiHero x:Name="KpiIntEquip" Icone="computador" Cor="roxo" Rotulo="equipamentos na intervenção" Valor="0"/>
+                <services:KpiHero x:Name="KpiIntCategorias" Icone="camadas" Cor="turquesa" Rotulo="áreas de intervenção" Valor="0"/>
+                <services:KpiHero x:Name="KpiIntEscolaAno" Icone="escola" Cor="azul" Rotulo="intervenções nesta escola" Valor="—"/>
+                <services:KpiHero x:Name="KpiIntRecolhidos" Icone="recolhido" Cor="laranja" Rotulo="recolhidos na DISIA" Valor="—"/>
+            </services:GrelhaAdaptavel>
+        </HeaderedContentControl>
+
+        <!-- ===================== CORPO EM 4 COLUNAS ===================== -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="360"/>
+                <ColumnDefinition Width="370"/>
                 <ColumnDefinition Width="14"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="1.05*" MinWidth="380"/>
                 <ColumnDefinition Width="14"/>
-                <ColumnDefinition/>
+                <ColumnDefinition Width="1.25*" MinWidth="440"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="400"/>
             </Grid.ColumnDefinitions>
-            <!-- ===================== COLUNA 1 — Dados gerais ===================== -->
-            <HeaderedContentControl Style="{StaticResource Cartao}" Header="Escola e intervenção" Tag="intervencao" services:LayoutModerno.Cor="ambar" Grid.Column="0">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <TextBlock Text="Procurar Escola" FontWeight="SemiBold"/>
-                        <TextBox x:Name="TxtPesquisaEscola" Style="{StaticResource SearchTextBox}" Margin="0,4,0,4" TextChanged="TxtPesquisaEscola_TextChanged"/>
-                        <TextBlock Text="Escreva para filtrar a lista abaixo (nome, código GEPE, localidade)." FontSize="11" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,6" TextWrapping="Wrap"/>
-                        <TextBlock Text="Escola" FontWeight="SemiBold"/>
-                        <ComboBox x:Name="CmbEscola" DisplayMemberPath="Nome" Margin="0,4,0,8" SelectionChanged="CmbEscola_SelectionChanged"/>
-                        <TextBlock x:Name="TxtEscolaInfo" FontWeight="SemiBold" Margin="0,0,0,12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" FontSize="12"/>
-                        <TextBlock Text="Pedido de Intervenção" FontWeight="SemiBold"/>
-                        <Border Style="{StaticResource CardStyleCompacto}" Margin="0,4,0,12" Padding="10">
-                            <StackPanel>
-                                <TextBlock x:Name="TxtPedidoAssociadoInfo" TextWrapping="Wrap" FontSize="12" Text="Esta intervenção não está associada a nenhum pedido — ao fechá-la, nenhum pedido será encerrado automaticamente." Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,8"/>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="BtnAssociarPedido" FontSize="11" Padding="8,4" Click="AssociarPedido_Click">
-                                        <StackPanel Orientation="Horizontal">
-                                            <services:Icone Nome="rota" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                                            <TextBlock Text="Associar a um Pedido..." VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <Button x:Name="BtnRemoverAssociacaoPedido" FontSize="11" Padding="8,4" Margin="8,0,0,0" Click="RemoverAssociacaoPedido_Click" Visibility="Collapsed">
-                                        <StackPanel Orientation="Horizontal">
-                                            <services:Icone Nome="fechar" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                                            <TextBlock Text="Remover associação" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                        </StackPanel>
-                                    </Button>
+
+            <!-- ===== COLUNA 1 — Escola e pedido ===== -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <HeaderedContentControl Style="{StaticResource Cartao}" Header="1 · Escola" Tag="escola" services:LayoutModerno.Cor="azul" Margin="0,0,0,12">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Procurar escola" Style="{StaticResource RotuloCampo}"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="TxtPesquisaEscola" Style="{StaticResource SearchTextBox}" TextChanged="TxtPesquisaEscola_TextChanged"
+                                 ToolTip="Escreva para filtrar a lista (nome, código GEPE, localidade)"/>
+                        <TextBlock DockPanel.Dock="Top" Text="Nome, código GEPE ou localidade" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="2,4,0,10"/>
+                        <TextBlock DockPanel.Dock="Top" Text="Escola" Style="{StaticResource RotuloCampo}"/>
+                        <ComboBox DockPanel.Dock="Top" x:Name="CmbEscola" DisplayMemberPath="Nome" SelectionChanged="CmbEscola_SelectionChanged"/>
+                        <!-- Cartão da escola escolhida -->
+                        <Border x:Name="CartaoEscolaEscolhida" DockPanel.Dock="Top" Margin="0,12,0,0" CornerRadius="12" Padding="12" BorderThickness="1.5"
+                                BorderBrush="{DynamicResource BrushAccent}" Background="{DynamicResource BrushSurfaceAlt}" Visibility="Collapsed">
+                            <DockPanel>
+                                <services:IconeTile x:Name="TileEscola" DockPanel.Dock="Left" Tamanho="44" Nome="escola" Cor="azul" Margin="0,0,12,0" VerticalAlignment="Top"/>
+                                <StackPanel>
+                                    <TextBlock x:Name="TxtEscolaNome" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" Foreground="{DynamicResource BrushHeading}"/>
+                                    <TextBlock x:Name="TxtEscolaInfo" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,3,0,0"/>
                                 </StackPanel>
-                            </StackPanel>
+                            </DockPanel>
                         </Border>
-                        <TextBlock Text="Data da Intervenção" FontWeight="SemiBold"/>
-                        <DatePicker x:Name="DpData" Margin="0,4,0,10"/>
-                        <TextBlock Text="Nº Suporte SIGA" FontWeight="SemiBold"/>
-                        <!-- Vem pré-preenchido a partir do Pedido de origem, quando este já o tiver
-                         (ver AtualizarPainelPedidoAssociado em IntervencaoEditWindow.xaml.cs) —
-                         continua editável, para se poder escrever à mão quando a intervenção não
-                         nasce de um pedido, ou quando o pedido ainda não tinha este nº. -->
-                        <TextBox x:Name="TxtNumeroSuporteSiga" Margin="0,4,0,10"/>
-                        <TextBlock Text="Descrição / Tipo de Intervenção" FontWeight="SemiBold"/>
-                        <!-- Altura aumentada mais uma vez (100 → 170) com o espaço libertado por
-                         remover "Notas gerais de material" abaixo (praticamente nunca usado) — ver
-                         IntervencaoEditWindow.xaml.cs para o campo (MaterialRecolhidoAbatido) que
-                         lá ficava: os dados históricos já preenchidos por essa via continuam
-                         intactos na base de dados e a aparecer no relatório PDF ("Notas Adicionais
-                         (registo histórico)"), só deixou de haver aqui um campo para o editar. -->
-                        <TextBox x:Name="TxtDescricao" AcceptsReturn="True" Height="170" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,4,0,10"/>
-                        <TextBlock Text="Categorias envolvidas" FontWeight="SemiBold"/>
-                        <!-- WrapPanel em vez do StackPanel vertical por omissão de um ItemsControl —
-                         cada CheckBox recebe uma Width fixa em código (ver IntervencaoEditWindow.xaml.cs)
-                         para ficarem lado a lado em duas colunas, em vez de uma lista vertical
-                         longa — foi isto que libertou espaço para aumentar a caixa de Descrição
-                         acima, que ficava demasiado baixa para se perceber bem o que lá estava
-                         escrito em descrições mais longas. -->
-                        <ItemsControl x:Name="ListaCategorias" Margin="0,4,0,10">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                        <TextBlock Text="Estado da Intervenção" FontWeight="SemiBold"/>
-                        <ComboBox x:Name="CmbEstado" Margin="0,4,0,10"/>
-                        <TextBlock Text="Motivo (se pendente / em espera)" FontWeight="SemiBold"/>
-                        <TextBox x:Name="TxtMotivoPendente" Margin="0,4,0,10"/>
+                        <Grid/>
+                    </DockPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Grid.Row="1" Style="{StaticResource Cartao}" Header="2 · Pedido de intervenção" Tag="pedido" services:LayoutModerno.Cor="vermelho">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtPedidoAssociadoInfo" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10"
+                                   Text="Esta intervenção não está associada a nenhum pedido — ao fechá-la, nenhum pedido será encerrado automaticamente."/>
+                        <WrapPanel>
+                            <Button x:Name="BtnAssociarPedido" FontSize="12" Padding="10,6" Click="AssociarPedido_Click" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <services:Icone Nome="pedido" FontSize="13" Margin="0,0,7,0"/>
+                                    <TextBlock Text="Associar a um pedido…" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnRemoverAssociacaoPedido" FontSize="12" Padding="10,6" Click="RemoverAssociacaoPedido_Click" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal">
+                                    <services:Icone Nome="fechar" FontSize="11" Margin="0,0,7,0"/>
+                                    <TextBlock Text="Remover associação" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
                     </StackPanel>
-                </ScrollViewer>
-            </HeaderedContentControl>
-            <!-- ===================== COLUNA 2 — Equipamento envolvido ===================== -->
-            <Grid Grid.Column="2">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <!-- Equipamento intervencionado no local -->
-                <Border Grid.Row="0" Style="{StaticResource CardStyle}" Margin="0,0,0,8">
-                    <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                            <Button DockPanel.Dock="Right" Content="+ Adicionar" Padding="10,4" Click="AdicionarIntervencionado_Click"/>
-                            <TextBlock Text="Equipamento reparado no local" FontWeight="Bold" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <DataGrid x:Name="GridIntervencionados" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="26">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Nº Série" Binding="{Binding NumeroSerie}" Width="Auto"/>
-                                <DataGridTextColumn Header="Nº Inventário" Binding="{Binding NumeroInventario}" Width="Auto"/>
-                                <DataGridTextColumn Header="Descrição" Binding="{Binding Descricao}" Width="*"/>
-                                <DataGridTemplateColumn Width="Auto">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="✕" Padding="4,0" Click="RemoverIntervencionado_Click" ToolTip="Remover da lista"/>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
-                </Border>
-                <!-- Equipamento a recolher -->
-                <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,0,0,8">
-                    <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                            <Button DockPanel.Dock="Right" Content="+ Adicionar" Padding="10,4" Click="AdicionarRecolhido_Click"/>
-                            <TextBlock Text="Equipamento a recolher (vai para a DISIA)" FontWeight="Bold" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <DataGrid x:Name="GridRecolhidos" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="26">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Nº Série" Binding="{Binding NumeroSerie}" Width="Auto"/>
-                                <DataGridTextColumn Header="Nº Inventário" Binding="{Binding NumeroInventario}" Width="Auto"/>
-                                <DataGridTextColumn Header="Descrição" Binding="{Binding Descricao}" Width="*"/>
-                                <DataGridTemplateColumn Width="Auto">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="✕" Padding="4,0" Click="RemoverRecolhido_Click" ToolTip="Remover da lista"/>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
-                </Border>
-                <!-- Equipamento a abater -->
-                <Border Grid.Row="2" Style="{StaticResource CardStyle}">
-                    <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                            <Button DockPanel.Dock="Right" Content="+ Adicionar" Padding="10,4" Click="AdicionarAbatido_Click"/>
-                            <TextBlock Text="Equipamento a abater" FontWeight="Bold" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <DataGrid x:Name="GridAbatidos" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="26">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Nº Série" Binding="{Binding NumeroSerie}" Width="Auto"/>
-                                <DataGridTextColumn Header="Nº Inventário" Binding="{Binding NumeroInventario}" Width="Auto"/>
-                                <DataGridTextColumn Header="Descrição" Binding="{Binding Descricao}" Width="*"/>
-                                <DataGridTemplateColumn Width="Auto">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="✕" Padding="4,0" Click="RemoverAbatido_Click" ToolTip="Remover da lista"/>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
-                </Border>
+                </HeaderedContentControl>
             </Grid>
-            <!-- ===================== COLUNA 3 — Equipamento recolhido da escola ===================== -->
-            <!-- Grid de duas linhas iguais (em vez de um único DockPanel, onde "Equipamento novo
-                 entregue" ficava pequeno e fixo e "Equipamento atualmente recolhido" ocupava tudo o
-                 resto) — a pedido, para nenhuma das duas dominar a outra: nenhuma delas costuma
-                 ter muitos itens de cada vez, por isso meio a meio chega para as duas, com scroll
-                 próprio sempre que uma tiver mais itens do que cabem na sua metade. -->
-            <Grid Grid.Column="4" Margin="0,3,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="0.8*"/>
-                    <RowDefinition Height="10"/>
-                    <RowDefinition Height="1.4*"/>
-                    <RowDefinition Height="10"/>
-                    <RowDefinition Height="0.8*"/>
-                </Grid.RowDefinitions>
-                <!-- v16.35: equipamento desta escola — um clique para o pôr na intervenção (como no mockup) -->
-                <Border Grid.Row="2" Style="{StaticResource CardStyle}">
+
+            <!-- ===== COLUNA 2 — A intervenção ===== -->
+            <HeaderedContentControl Grid.Column="2" Style="{StaticResource Cartao}" Header="3 · Intervenção" Tag="intervencao" services:LayoutModerno.Cor="ambar">
+                <DockPanel>
+                    <services:GrelhaAdaptavel DockPanel.Dock="Top" MinLarguraItem="160" MaxColunas="2" Espaco="12">
+                        <StackPanel>
+                            <TextBlock Text="Data da intervenção" Style="{StaticResource RotuloCampo}"/>
+                            <DatePicker x:Name="DpData"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="N.º suporte SIGA" Style="{StaticResource RotuloCampo}"/>
+                            <!-- Vem pré-preenchido a partir do pedido de origem, quando este o tiver;
+                                 continua editável. -->
+                            <TextBox x:Name="TxtNumeroSuporteSiga"/>
+                        </StackPanel>
+                    </services:GrelhaAdaptavel>
+
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <TextBlock Text="Áreas de intervenção" Style="{StaticResource RotuloCampo}" Margin="0,12,0,6"/>
+                        <WrapPanel x:Name="ListaCategorias"/>
+                        <TextBlock Text="Estado" Style="{StaticResource RotuloCampo}" Margin="0,8,0,6"/>
+                        <services:SeletorPastilhas x:Name="CmbEstado"/>
+                        <StackPanel x:Name="PainelMotivo" Margin="0,4,0,0">
+                            <TextBlock Text="Motivo (pendente / em espera)" Style="{StaticResource RotuloCampo}"/>
+                            <TextBox x:Name="TxtMotivoPendente"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <DockPanel Margin="0,12,0,0">
+                        <TextBlock DockPanel.Dock="Top" Text="Descrição / tipo de intervenção" Style="{StaticResource RotuloCampo}"/>
+                        <TextBox x:Name="TxtDescricao" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="120"
+                                 VerticalContentAlignment="Top" FontSize="13.5"/>
+                    </DockPanel>
+                </DockPanel>
+            </HeaderedContentControl>
+
+            <!-- ===== COLUNA 3 — Equipamento envolvido (4 secções empilhadas) ===== -->
+            <HeaderedContentControl Grid.Column="4" Style="{StaticResource Cartao}" Tag="computador" services:LayoutModerno.Cor="roxo">
+                <HeaderedContentControl.Header>
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                            <TextBox x:Name="TxtFiltroEquipEscola" DockPanel.Dock="Right" Width="150" FontSize="12" Style="{StaticResource SearchTextBox}"
-                                     ToolTip="Filtrar por n.º de série, inventário, marca ou modelo" TextChanged="TxtFiltroEquipEscola_TextChanged"/>
-                            <TextBlock x:Name="TxtCabecalhoEquipEscola" Text="Equipamento desta escola" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource ChipContador}">
+                            <TextBlock x:Name="TxtTotalEquipEnvolvido" Text="0" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource BrushTextSecondary}"/>
+                        </Border>
+                        <TextBlock Text="4 · Equipamento envolvido"/>
+                    </DockPanel>
+                </HeaderedContentControl.Header>
+                <Grid>
+                    <!-- v16.40: uma coluna com 4 linhas (antes 2 × 2) — os cabeçalhos das secções
+                         ficam com a largura toda e o equipamento lê-se melhor. -->
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="12"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="12"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="12"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Reparado no local -->
+                    <DockPanel Grid.Row="0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BotaoAdicionarSecao}" Click="AdicionarIntervencionado_Click" ToolTip="Escolher no inventário">
+                                <StackPanel Orientation="Horizontal"><services:Icone Nome="mais" FontSize="11" Margin="0,0,5,0"/><TextBlock Text="Adicionar"/></StackPanel>
+                            </Button>
+                            <services:IconeTile Nome="intervencao" Cor="ambar" Tamanho="32" Margin="0,0,10,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Reparado no local" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource BrushHeading}"/>
+                                    <Border Style="{StaticResource ChipContador}"><TextBlock Text="{Binding Items.Count, ElementName=GridIntervencionados}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushTextSecondary}"/></Border>
+                                </StackPanel>
+                                <TextBlock Text="na própria escola" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </StackPanel>
                         </DockPanel>
-                        <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,6" TextWrapping="Wrap"
-                                   Text="Um clique junta o equipamento à intervenção: reparado no local, a recolher para a DISIA ou a abater."/>
+                        <Grid>
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid" BasedOn="{StaticResource VazioTracejado}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasItems, ElementName=GridIntervencionados}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Rectangle RadiusX="10" RadiusY="10" StrokeDashArray="4 3" StrokeThickness="1.2" Stroke="{DynamicResource BrushBorder}"/>
+                                <TextBlock Text="Nada reparado no local" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="GridIntervencionados" ItemTemplate="{StaticResource ModeloLinhaEquip}"/></ScrollViewer>
+                        </Grid>
+                    </DockPanel>
+
+                    <!-- A recolher -->
+                    <DockPanel Grid.Row="2">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BotaoAdicionarSecao}" Click="AdicionarRecolhido_Click" ToolTip="Escolher no inventário">
+                                <StackPanel Orientation="Horizontal"><services:Icone Nome="mais" FontSize="11" Margin="0,0,5,0"/><TextBlock Text="Adicionar"/></StackPanel>
+                            </Button>
+                            <services:IconeTile Nome="recolhido" Cor="roxo" Tamanho="32" Margin="0,0,10,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="A recolher" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource BrushHeading}"/>
+                                    <Border Style="{StaticResource ChipContador}"><TextBlock Text="{Binding Items.Count, ElementName=GridRecolhidos}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushTextSecondary}"/></Border>
+                                </StackPanel>
+                                <TextBlock Text="vai para reparação na DISIA" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid>
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid" BasedOn="{StaticResource VazioTracejado}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasItems, ElementName=GridRecolhidos}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Rectangle RadiusX="10" RadiusY="10" StrokeDashArray="4 3" StrokeThickness="1.2" Stroke="{DynamicResource BrushBorder}"/>
+                                <TextBlock Text="Nada a recolher" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="GridRecolhidos" ItemTemplate="{StaticResource ModeloLinhaEquip}"/></ScrollViewer>
+                        </Grid>
+                    </DockPanel>
+
+                    <!-- A abater -->
+                    <DockPanel Grid.Row="4">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BotaoAdicionarSecao}" Click="AdicionarAbatido_Click" ToolTip="Escolher no inventário">
+                                <StackPanel Orientation="Horizontal"><services:Icone Nome="mais" FontSize="11" Margin="0,0,5,0"/><TextBlock Text="Adicionar"/></StackPanel>
+                            </Button>
+                            <services:IconeTile Nome="abatido" Cor="vermelho" Tamanho="32" Margin="0,0,10,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="A abater" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource BrushHeading}"/>
+                                    <Border Style="{StaticResource ChipContador}"><TextBlock Text="{Binding Items.Count, ElementName=GridAbatidos}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushTextSecondary}"/></Border>
+                                </StackPanel>
+                                <TextBlock Text="retirado de uso" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid>
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid" BasedOn="{StaticResource VazioTracejado}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasItems, ElementName=GridAbatidos}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Rectangle RadiusX="10" RadiusY="10" StrokeDashArray="4 3" StrokeThickness="1.2" Stroke="{DynamicResource BrushBorder}"/>
+                                <TextBlock Text="Nada a abater" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="GridAbatidos" ItemTemplate="{StaticResource ModeloLinhaEquip}"/></ScrollViewer>
+                        </Grid>
+                    </DockPanel>
+
+                    <!-- Novo entregue -->
+                    <DockPanel Grid.Row="6">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BotaoAdicionarSecao}" Click="AdicionarNovoEntregue_Click"
+                                    ToolTip="Abre o formulário Novo Equipamento, com esta escola já escolhida, para registar e entregar equipamento que ainda não existe no inventário">
+                                <StackPanel Orientation="Horizontal"><services:Icone Nome="mais" FontSize="11" Margin="0,0,5,0"/><TextBlock Text="Novo"/></StackPanel>
+                            </Button>
+                            <services:IconeTile Nome="estrela" Cor="verde" Tamanho="32" Margin="0,0,10,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Novo entregue" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource BrushHeading}"/>
+                                    <Border Style="{StaticResource ChipContador}"><TextBlock Text="{Binding Items.Count, ElementName=GridNovosEntregues}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushTextSecondary}"/></Border>
+                                </StackPanel>
+                                <TextBlock Text="ainda não estava no inventário" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid>
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid" BasedOn="{StaticResource VazioTracejado}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasItems, ElementName=GridNovosEntregues}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Rectangle RadiusX="10" RadiusY="10" StrokeDashArray="4 3" StrokeThickness="1.2" Stroke="{DynamicResource BrushBorder}"/>
+                                <TextBlock Text="Nada novo entregue" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
+                            </Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="GridNovosEntregues" ItemTemplate="{StaticResource ModeloLinhaEquip}"/></ScrollViewer>
+                        </Grid>
+                    </DockPanel>
+                </Grid>
+            </HeaderedContentControl>
+
+            <!-- ===== COLUNA 4 — Equipamento da escola ===== -->
+            <Grid Grid.Column="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="1.6*"/>
+                    <RowDefinition Height="12"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <HeaderedContentControl Grid.Row="0" Style="{StaticResource Cartao}" Tag="escola" services:LayoutModerno.Cor="turquesa">
+                    <HeaderedContentControl.Header>
+                        <TextBlock x:Name="TxtCabecalhoEquipEscola" Text="Equipamento desta escola" TextTrimming="CharacterEllipsis"/>
+                    </HeaderedContentControl.Header>
+                    <DockPanel>
+                        <TextBox DockPanel.Dock="Top" x:Name="TxtFiltroEquipEscola" FontSize="12" Style="{StaticResource SearchTextBox}" Margin="0,0,0,6"
+                                 ToolTip="Filtrar por n.º de série, inventário, marca ou modelo" TextChanged="TxtFiltroEquipEscola_TextChanged"/>
+                        <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="2,0,0,8" TextWrapping="Wrap"
+                                   Text="Um clique junta à intervenção: no local, a recolher ou a abater."/>
                         <Grid>
                             <ListBox x:Name="ListaEquipEscola" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemContainerStyle>
@@ -198,7 +337,11 @@
                                         <Setter Property="Template">
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="ListBoxItem">
-                                                    <Border Background="{DynamicResource BrushSurfaceAlt}" CornerRadius="8" Padding="8,6" Margin="0,0,0,5"><ContentPresenter/></Border>
+                                                    <Border x:Name="Bd" Background="{DynamicResource BrushSurfaceAlt}" CornerRadius="9" Padding="8,6" Margin="0,0,0,6"
+                                                            BorderThickness="1" BorderBrush="Transparent"><ContentPresenter/></Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrushAccent}"/></Trigger>
+                                                    </ControlTemplate.Triggers>
                                                 </ControlTemplate>
                                             </Setter.Value>
                                         </Setter>
@@ -208,17 +351,17 @@
                                     <DataTemplate>
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding Disponivel}">
-                                                <Button Padding="7,3" Margin="4,0,0,0" FontSize="11" Click="EquipEscolaLocal_Click" ToolTip="Reparado no local">
-                                                    <StackPanel Orientation="Horizontal"><services:Icone Nome="intervencao" FontSize="11" Margin="0,0,5,0"/><TextBlock Text="Local"/></StackPanel>
+                                                <Button Width="28" Height="28" Padding="0" Margin="4,0,0,0" Click="EquipEscolaLocal_Click" ToolTip="Reparado no local">
+                                                    <services:Icone Nome="intervencao" FontSize="12" Foreground="#F59E0B"/>
                                                 </Button>
-                                                <Button Padding="7,3" Margin="4,0,0,0" FontSize="11" Click="EquipEscolaRecolher_Click" ToolTip="A recolher para a DISIA">
-                                                    <StackPanel Orientation="Horizontal"><services:Icone Nome="recolhido" FontSize="11" Margin="0,0,5,0"/><TextBlock Text="Recolher"/></StackPanel>
+                                                <Button Width="28" Height="28" Padding="0" Margin="4,0,0,0" Click="EquipEscolaRecolher_Click" ToolTip="A recolher para a DISIA">
+                                                    <services:Icone Nome="recolhido" FontSize="12" Foreground="#8B5CF6"/>
                                                 </Button>
-                                                <Button Padding="7,3" Margin="4,0,0,0" FontSize="11" Click="EquipEscolaAbater_Click" ToolTip="A abater" Foreground="{DynamicResource BrushDangerTextDark}">
-                                                    <services:Icone Nome="abatido" FontSize="11"/>
+                                                <Button Width="28" Height="28" Padding="0" Margin="4,0,0,0" Click="EquipEscolaAbater_Click" ToolTip="A abater">
+                                                    <services:Icone Nome="abatido" FontSize="12" Foreground="#EF4444"/>
                                                 </Button>
                                             </StackPanel>
-                                            <services:IconeTile DockPanel.Dock="Left" Tamanho="26" Suave="True" Nome="{Binding Icone}" Cor="{Binding Cor}" Margin="0,0,8,0"/>
+                                            <services:IconeTile DockPanel.Dock="Left" Tamanho="28" Suave="True" Nome="{Binding Icone}" Cor="{Binding Cor}" Margin="0,0,9,0"/>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushTextPrimary}"/>
                                                 <TextBlock FontSize="10.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushTextMuted}">
@@ -233,80 +376,67 @@
                                        Foreground="{DynamicResource BrushTextMuted}" Margin="2"/>
                         </Grid>
                     </DockPanel>
-                </Border>
-                <Border Grid.Row="0" Style="{StaticResource CardStyle}">
-                    <!-- Equipamento que ainda nem existe no inventário — ao contrário das outras
-                         três listas (que escolhem equipamento JÁ existente, através de
-                         EquipamentoPickerWindow), "+ Adicionar" aqui abre logo o formulário "Novo
-                         Equipamento" (com a escola desta intervenção já pré-selecionada), para
-                         registar equipamento novo (ex.: um lote de computadores comprado e
-                         guardado na DISIA, nunca antes atribuído a nenhuma escola) e entregá-lo já
-                         a esta escola no mesmo passo — ver AdicionarNovoEntregue_Click em
-                         IntervencaoEditWindow.xaml.cs. -->
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Grid.Row="2" Style="{StaticResource Cartao}" Header="Recolhido na DISIA" Tag="recolhido" services:LayoutModerno.Cor="laranja">
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                            <Button DockPanel.Dock="Right" Content="+ Adicionar" Padding="10,4" Click="AdicionarNovoEntregue_Click"/>
-                            <TextBlock Text="Equipamento novo entregue" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                        </DockPanel>
-                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,6" Text="Equipamento que ainda não existe no inventário — abre o formulário de Novo Equipamento (com a escola já pré-selecionada) para o registar e entregar aqui, sem passar por recolha nem reparação."/>
-                        <DataGrid x:Name="GridNovosEntregues" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="26">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Nº Série" Binding="{Binding NumeroSerie}" Width="Auto"/>
-                                <DataGridTextColumn Header="Nº Inventário" Binding="{Binding NumeroInventario}" Width="Auto"/>
-                                <DataGridTextColumn Header="Descrição" Binding="{Binding Descricao}" Width="*"/>
-                                <DataGridTemplateColumn Width="Auto">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="✕" Padding="4,0" Click="RemoverNovoEntregue_Click" ToolTip="Remover da lista"/>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
-                </Border>
-                <Border Grid.Row="4" Style="{StaticResource CardStyle}">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Equipamento atualmente recolhido desta escola" FontWeight="Bold" Margin="0,0,0,4" TextWrapping="Wrap"/>
-                        <TextBlock DockPanel.Dock="Top" Text="Depois de reparado, use o botão Devolver para o entregar de volta à escola." FontSize="11" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="TxtSemRecolhidos" DockPanel.Dock="Bottom" Text="Sem equipamento recolhido para esta escola." Foreground="{DynamicResource BrushTextSecondary}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                        <TextBlock DockPanel.Dock="Top" Text="Depois de reparado, use Devolver para o entregar de volta à escola." FontSize="11"
+                                   Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="TxtSemRecolhidos" DockPanel.Dock="Top" Text="Sem equipamento recolhido para esta escola." FontSize="11.5"
+                                   Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" Visibility="Collapsed"/>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <ItemsControl x:Name="ListaRecolhidosEscola">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{DynamicResource BrushBackground}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding TituloLinha}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                <TextBlock Text="{Binding SubtituloLinha}" FontSize="11" Foreground="{DynamicResource BrushTextSecondary}"/>
-                                                <Border Background="{Binding CorFundo}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" Margin="0,4,0,4">
-                                                    <TextBlock Text="{Binding Estado}" FontSize="11" Foreground="White" FontWeight="SemiBold"/>
-                                                </Border>
-                                                <Button Content="Devolver à Escola" Click="DevolverRecolhido_Click" Tag="{Binding Id}" IsEnabled="{Binding PodeDevolver}" HorizontalAlignment="Left" Padding="8,4" ToolTip="Só é possível devolver depois de a Atividade DISIA de reparação ser fechada."/>
-                                            </StackPanel>
+                                        <Border Background="{DynamicResource BrushSurfaceAlt}" CornerRadius="9" Padding="10,8" Margin="0,0,0,6">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Click="DevolverRecolhido_Click" Tag="{Binding Id}" IsEnabled="{Binding PodeDevolver}" Padding="9,5" FontSize="11.5"
+                                                        VerticalAlignment="Center" ToolTip="Só é possível devolver depois de a Atividade DISIA de reparação ser fechada.">
+                                                    <StackPanel Orientation="Horizontal"><services:Icone Nome="check" FontSize="11" Margin="0,0,5,0"/><TextBlock Text="Devolver"/></StackPanel>
+                                                </Button>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding TituloLinha}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextPrimary}"/>
+                                                    <TextBlock Text="{Binding SubtituloLinha}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                                                    <Border Background="{Binding CorFundo}" CornerRadius="6" Padding="8,1" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                                        <TextBlock Text="{Binding Estado}" FontSize="10.5" Foreground="White" FontWeight="Bold"/>
+                                                    </Border>
+                                                </StackPanel>
+                                            </DockPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
                     </DockPanel>
-                </Border>
+                </HeaderedContentControl>
             </Grid>
         </Grid>
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Style="{StaticResource AdminButtonIndigo}" Click="ImportarPdf_Click" Padding="12,6" Margin="0,0,8,0">
-                <StackPanel Orientation="Horizontal">
-                    <services:Icone Nome="relatorio" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                    <TextBlock Text="Importar do PDF" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                </StackPanel>
-            </Button>
-            <Button x:Name="BtnImprimirPdf" Click="ImprimirPdf_Click" Padding="12,6" IsEnabled="False" Margin="0,0,8,0">
-                <StackPanel Orientation="Horizontal">
-                    <services:Icone Nome="impressora" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                    <TextBlock Text="Imprimir Relatório (PDF)" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                </StackPanel>
-            </Button>
-            <Button Content="Cancelar" Click="Cancelar_Click" Margin="0,0,8,0" Padding="16,6"/>
-            <Button Content="Guardar Intervenção" Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Padding="16,6"/>
-        </StackPanel>
+
+        <!-- ===================== RODAPÉ ===================== -->
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Cancelar" Click="Cancelar_Click" Margin="0,0,8,0" Padding="18,9"/>
+                <Button Style="{StaticResource PrimaryButton}" Click="Guardar_Click" Padding="18,9">
+                    <StackPanel Orientation="Horizontal">
+                        <services:Icone Nome="check" FontSize="13" Margin="0,0,8,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock Text="Guardar Intervenção" FontWeight="Bold"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource AdminButtonIndigo}" Click="ImportarPdf_Click" Padding="12,8" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <services:Icone Nome="upload" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
+                        <TextBlock Text="Importar do PDF" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BtnImprimirPdf" Click="ImprimirPdf_Click" Padding="12,8" IsEnabled="False">
+                    <StackPanel Orientation="Horizontal">
+                        <services:Icone Nome="impressora" FontSize="13" Margin="0,0,7,0"/>
+                        <TextBlock Text="Imprimir relatório (PDF)" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </DockPanel>
     </Grid>
 </Window>

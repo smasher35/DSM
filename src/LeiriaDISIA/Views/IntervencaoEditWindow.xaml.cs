@@ -19,6 +19,15 @@ public partial class IntervencaoEditWindow : Window
         public string NumeroInventario { get; set; } = "";
         public string Descricao { get; set; } = "";
         public int? PersistedId { get; set; }
+
+        // v16.36: textos e ícone para as listas em cartão
+        public string Icone => IconeEquipamento.Para(Descricao);
+        public string Cor => IconeEquipamento.CorPara(Descricao);
+        public string Detalhe => string.Join("  ·  ", new[]
+        {
+            string.IsNullOrWhiteSpace(NumeroSerie) ? null : "S/N " + NumeroSerie,
+            string.IsNullOrWhiteSpace(NumeroInventario) ? null : "Inv. " + NumeroInventario
+        }.Where(s => s != null));
     }
 
     private class LinhaRecolhidoEscola
@@ -78,7 +87,12 @@ public partial class IntervencaoEditWindow : Window
         PedidoIntervencao? pedidoOrigem = null, bool importarPdfAoAbrir = false)
     {
         InitializeComponent();
-        Loaded += (_, _) => CarregarEquipamentoDaEscola(); // v16.35: marca o que já está na intervenção
+        Loaded += (_, _) =>
+        {
+            CarregarEquipamentoDaEscola(); // v16.35: marca o que já está na intervenção
+            AtualizarKpisIntervencao();
+            AtualizarMotivo();
+        };
 
         // Ao contrário da maioria das janelas de inserção/edição (ver Views/PedidoEditWindow.xaml.cs
         // e outras, que usam SizeToContent="Height"), esta janela não pode usar esse mecanismo —
@@ -89,9 +103,11 @@ public partial class IntervencaoEditWindow : Window
         // nunca abrir maior do que o ecrã permite — como a janela continua com
         // ResizeMode="CanResize", quem precisar de mais altura (ecrã maior) pode sempre a
         // redimensionar à mão depois.
-        var alturaMaximaDisponivel = SystemParameters.WorkArea.Height - 24;
-        if (Height > alturaMaximaDisponivel)
-            Height = Math.Max(MinHeight, alturaMaximaDisponivel);
+        // v16.36: ocupa o ecrã quase todo (num 27" cabe tudo sem deslocar): largura até 1920 px,
+        // altura de toda a área de trabalho.
+        var area = SystemParameters.WorkArea;
+        Width = Math.Max(Math.Min(MinWidth, area.Width - 20), Math.Min(area.Width - 40, 1920));
+        Height = Math.Max(Math.Min(MinHeight, area.Height - 10), area.Height - 30);
 
         // Perfil Guest (Services/SessaoAtual.PodeEditar): não pode criar/editar/eliminar
         // registos - fecha-se logo a seguir a abrir, com um aviso, em vez de deixar o
@@ -124,15 +140,29 @@ public partial class IntervencaoEditWindow : Window
         GridRecolhidos.ItemsSource = _recolhidos;
         GridAbatidos.ItemsSource = _abatidos;
         GridNovosEntregues.ItemsSource = _novosEntregues;
+        foreach (var l in new[] { _intervencionados, _recolhidos, _abatidos, _novosEntregues })
+            l.CollectionChanged += (_, _) => AtualizarKpisIntervencao();
+        CmbEstado.SelectionChanged += (_, _) => AtualizarMotivo();
 
         foreach (var cat in App.Db.CategoriasIntervencao.Where(c => c.Ativa).OrderBy(c => c.Nome))
         {
             // Width fixa para caberem duas por linha no WrapPanel (ver IntervencaoEditWindow.xaml) —
             // a coluna tem 360px de largura; 165px por caixa deixa uma margem confortável para a
             // marca de verificação e o texto, mesmo em nomes de categoria mais compridos.
-            var cb = new CheckBox { Content = cat.Nome, Tag = cat, Width = 165, Margin = new Thickness(0, 2, 0, 4) };
+            // v16.36: pastilhas com a cor da categoria (a mesma da grelha do módulo).
+            var conteudo = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+            conteudo.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 8, Height = 8, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center,
+                Fill = CoresDestaque.Pincel(string.IsNullOrWhiteSpace(cat.CorHex) ? "cinza" : cat.CorHex)
+            });
+            conteudo.Children.Add(new TextBlock { Text = cat.Nome, VerticalAlignment = VerticalAlignment.Center });
+            var cb = new CheckBox { Content = conteudo, Tag = cat };
+            cb.SetResourceReference(StyleProperty, "PastilhaCheck");
+            cb.Checked += (_, _) => AtualizarKpisIntervencao();
+            cb.Unchecked += (_, _) => AtualizarKpisIntervencao();
             _checkBoxesCategorias.Add(cb);
-            ListaCategorias.Items.Add(cb);
+            ListaCategorias.Children.Add(cb);
         }
 
         if (intervencao == null)
@@ -250,6 +280,7 @@ public partial class IntervencaoEditWindow : Window
         AtualizarPainelPedidoAssociado();
         AtualizarRecolhidosDaEscola();
         CarregarEquipamentoDaEscola();
+        AtualizarKpisIntervencao();
     }
 
     /// <summary>Botão "📄 Importar do PDF" — ver <see cref="ExecutarImportacaoPdf"/>.</summary>
@@ -366,11 +397,39 @@ public partial class IntervencaoEditWindow : Window
     private void CmbEscola_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (CmbEscola.SelectedItem is Escola escola)
-            TxtEscolaInfo.Text = $"{escola.Nome}  •  {escola.Agrupamento?.Nome}  •  Cód. GEPE: {escola.CodGEPE}";
+        {
+            // v16.36: cartão da escola escolhida + subtítulo do cabeçalho
+            TxtEscolaNome.Text = escola.Nome;
+            TxtEscolaInfo.Text = string.Join("  ·  ", new[]
+            {
+                escola.Localidade, escola.Agrupamento?.Nome, escola.CodGEPE == null ? null : $"GEPE {escola.CodGEPE}"
+            }.Where(t => !string.IsNullOrWhiteSpace(t)));
+            TileEscola.Nome = escola.IconeTipo;
+            TileEscola.Cor = escola.CorTipo;
+            CartaoEscolaEscolhida.Visibility = Visibility.Visible;
+            LayoutModerno.SetSubtitulo(HeroIntervencao, $"{escola.Nome}  ·  {escola.Agrupamento?.Nome}");
+            try
+            {
+                var ano = (DpData.SelectedDate ?? DateTime.Today).Year;
+                KpiIntEscolaAno.Valor = App.Db.Intervencoes.Count(i => i.EscolaId == escola.Id && i.Data.Year == ano
+                    && (_existente == null || i.Id != _existente.Id)).ToString();
+                KpiIntEscolaAno.Rotulo = $"outras nesta escola em {ano}";
+            }
+            catch { KpiIntEscolaAno.Valor = "—"; }
+        }
         else
+        {
             TxtEscolaInfo.Text = "";
+            CartaoEscolaEscolhida.Visibility = Visibility.Collapsed;
+            LayoutModerno.SetSubtitulo(HeroIntervencao, "Escolha a escola, descreva a intervenção e indique o equipamento envolvido");
+            KpiIntEscolaAno.Valor = "—";
+        }
 
         AtualizarRecolhidosDaEscola();
+        // v16.42: faltava — a lista "Equipamento desta escola" não era carregada ao escolher a escola
+        TxtFiltroEquipEscola.Text = "";
+        CarregarEquipamentoDaEscola();
+        AtualizarKpisIntervencao();
     }
 
     /// <summary>Atualiza o painel "Pedido de Intervenção" (mensagem informativa + visibilidade dos
@@ -954,4 +1013,36 @@ public partial class IntervencaoEditWindow : Window
     private void EquipEscolaLocal_Click(object sender, RoutedEventArgs e) => JuntarDaEscola(sender, _intervencionados);
     private void EquipEscolaRecolher_Click(object sender, RoutedEventArgs e) => JuntarDaEscola(sender, _recolhidos);
     private void EquipEscolaAbater_Click(object sender, RoutedEventArgs e) => JuntarDaEscola(sender, _abatidos);
+
+    // =========================================================================
+    // v16.36: novo desenho — números do cabeçalho, motivo e remoção nas listas em cartão
+    // =========================================================================
+
+    private void AtualizarKpisIntervencao()
+    {
+        if (KpiIntEquip == null) return;
+        var total = _intervencionados.Count + _recolhidos.Count + _abatidos.Count + _novosEntregues.Count;
+        KpiIntEquip.Valor = total.ToString();
+        TxtTotalEquipEnvolvido.Text = total.ToString();
+        KpiIntCategorias.Valor = _checkBoxesCategorias.Count(cb => cb.IsChecked == true).ToString();
+        KpiIntRecolhidos.Valor = CmbEscola.SelectedItem == null ? "—" : ListaRecolhidosEscola.Items.Count.ToString();
+    }
+
+    private void AtualizarMotivo()
+    {
+        if (PainelMotivo == null) return;
+        PainelMotivo.Visibility = CmbEstado.SelectedItem is EstadoIntervencao.Pendente or EstadoIntervencao.EmEspera
+                                  || !string.IsNullOrWhiteSpace(TxtMotivoPendente.Text)
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>✕ de uma linha nas listas em cartão — descobre a que lista pertence.</summary>
+    private void RemoverLinhaEquip_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not LinhaEquipamento linha) return;
+        if (_intervencionados.Contains(linha)) RemoverIntervencionado_Click(sender, e);
+        else if (_recolhidos.Contains(linha)) RemoverRecolhido_Click(sender, e);
+        else if (_abatidos.Contains(linha)) RemoverAbatido_Click(sender, e);
+        else if (_novosEntregues.Contains(linha)) RemoverNovoEntregue_Click(sender, e);
+    }
 }

@@ -59,9 +59,6 @@ public partial class IntervencoesWindow : Window
         CmbAgrupamentoFiltro.ItemsSource = agrupamentos;
         CmbAgrupamentoFiltro.SelectedIndex = 0;
 
-        // (4.1) Legenda dos quadrados de cor da coluna "Categorias"
-        LegendaCategorias.ItemsSource = App.Db.CategoriasIntervencao.OrderBy(c => c.Nome).ToList();
-
         Recarregar();
     }
 
@@ -192,8 +189,10 @@ public partial class IntervencoesWindow : Window
 
         // Gauges "por Categoria": Total Anual (mesmo Ano do filtro) e Mês Corrente (sempre
         // DateTime.Today, independentemente do Ano/Mês escolhidos no filtro da grelha).
-        AtualizarGaugesCategoria(ano, mes: null, PainelGaugesCategoriaAno, TxtTotalCategoriaAno, TxtSemCategoriaAno, "do ano");
-        AtualizarGaugesCategoria(hoje.Year, hoje.Month, PainelGaugesCategoriaMes, TxtTotalCategoriaMes, TxtSemCategoriaMes, "do mês corrente");
+        TxtCabecalhoCatAno.Text = $"Áreas de intervenção · {ano}";
+        TxtCabecalhoCatMes.Text = $"Áreas de intervenção · {hoje.ToString("MMMM yyyy", PtModerno)}";
+        AtualizarGaugesCategoria(ano, mes: null, BarrasCatAno, SegmentosCatAno, TxtTotalCategoriaAno, TxtSemCategoriaAno, "do ano");
+        AtualizarGaugesCategoria(hoje.Year, hoje.Month, BarrasCatMes, SegmentosCatMes, TxtTotalCategoriaMes, TxtSemCategoriaMes, "do mês corrente");
     }
 
     /// <summary>Agrupa as intervenções (não canceladas) de <paramref name="ano"/> — ou desse ano e
@@ -210,7 +209,7 @@ public partial class IntervencoesWindow : Window
     /// faria sentido usar a cor de nenhuma categoria em particular para representar várias juntas).
     /// Mesmo mecanismo de AtualizarDistribuicaoPorCampo em Views/EquipamentosWindow.xaml.cs,
     /// adaptado para uma relação muitos-para-muitos (categorias) em vez de um campo simples.</summary>
-    private void AtualizarGaugesCategoria(int ano, int? mes, WrapPanel painelDestino, TextBlock txtTotal, TextBlock txtSemDados, string descricaoPeriodo)
+    private void AtualizarGaugesCategoria(int ano, int? mes, BarrasHorizontais barras, WpfGrid segmentos, TextBlock txtTotal, TextBlock txtSemDados, string descricaoPeriodo)
     {
         const int maximoIndividual = 6;
 
@@ -250,45 +249,33 @@ public partial class IntervencoesWindow : Window
 
         txtSemDados.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        painelDestino.Children.Clear();
-
+        // v16.36: barra única segmentada (peso de cada área) + barras por área, com as cores
+        // de cada categoria — em vez dos gauges, que ocupavam muito espaço vertical.
+        segmentos.Children.Clear();
+        segmentos.ColumnDefinitions.Clear();
+        segmentos.Visibility = total == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var borda = new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true };
+        var interior = new WpfGrid();
         for (var i = 0; i < grupos.Count; i++)
         {
-            var (nome, cor, parcela) = grupos[i];
-
-            if (_modoCompacto)
+            interior.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(grupos[i].Total, 0.001), GridUnitType.Star) });
+            var seg = new Border
             {
-                painelDestino.Children.Add(ConstruirBarraCategoria(nome, parcela, total, cor));
-            }
-            else
-            {
-                var painel = new StackPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 0, 10, 10) };
-                painel.Children.Add(new TextBlock
-                {
-                    // Height fixa (para 2 linhas) + VerticalAlignment=Bottom: "Redes e
-                    // Comunicações" ocupa duas linhas, ao contrário de "Hardware"/"Software"/"VPN"
-                    // (uma linha só) — sem isto, os gauges ficavam desalinhados entre si, um pouco
-                    // mais abaixo nessa coluna do que nas restantes. Alinhar todos os títulos ao
-                    // fundo de uma área de altura fixa garante que o gauge a seguir começa sempre
-                    // exatamente na mesma posição, tenha o título uma ou duas linhas.
-                    Text = nome, Style = (Style)FindResource("KpiLabelStyle"),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center, FontWeight = FontWeights.SemiBold,
-                    TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130, TextAlignment = TextAlignment.Center,
-                    Height = 36, VerticalAlignment = System.Windows.VerticalAlignment.Bottom
-                });
-                var gauge = new LiveChartsCore.SkiaSharpView.WPF.PieChart
-                {
-                    Height = 140, Width = 140, InitialRotation = -225, MaxAngle = 270, MinValue = 0, MaxValue = 100,
-                    Series = DashboardView.ConstruirGaugePercentagem(parcela, total, cor)
-                };
-                painel.Children.Add(gauge);
-                painel.Children.Add(new TextBlock
-                {
-                    Text = $"{parcela} / {total}", FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-                }.ComCor(TextBlock.ForegroundProperty, "BrushTextSecondary"));
-                painelDestino.Children.Add(painel);
-            }
+                Background = CoresDestaque.Pincel(grupos[i].CorHex),
+                Margin = new Thickness(0, 0, i < grupos.Count - 1 ? 2 : 0, 0),
+                ToolTip = $"{grupos[i].Nome}: {grupos[i].Total} ({(total == 0 ? 0 : grupos[i].Total * 100.0 / total):0}%)"
+            };
+            WpfGrid.SetColumn(seg, i);
+            interior.Children.Add(seg);
         }
+        borda.Child = interior;
+        // cantos arredondados da barra: recorte com um retângulo arredondado
+        borda.Loaded += (_, _) => borda.Clip = new System.Windows.Media.RectangleGeometry(new Rect(0, 0, borda.ActualWidth, borda.ActualHeight), 6, 6);
+        borda.SizeChanged += (_, _) => borda.Clip = new System.Windows.Media.RectangleGeometry(new Rect(0, 0, borda.ActualWidth, borda.ActualHeight), 6, 6);
+        segmentos.Children.Add(borda);
+
+        barras.Definir(grupos.Select(g => (g.Nome, (double)g.Total, g.CorHex)),
+            formatar: v => total == 0 ? "0" : $"{v:0}  ·  {v * 100 / total:0}%");
     }
 
     /// <summary>Constrói uma linha "nome + barra fina + x/total" para o Modo Compacto das secções
@@ -423,11 +410,82 @@ public partial class IntervencoesWindow : Window
             KpiIntervEscolas.Valor = doAno.Select(i => i.EscolaId).Distinct().Count().ToString(PtModerno);
             KpiIntervPendentes.Valor = doAno.Count(i => i.Estado != EstadoIntervencao.Fechada).ToString(PtModerno);
             KpiIntervLista.Valor = _visiveis.Count.ToString("N0", PtModerno);
+
+            // v16.36: faixa de meses, cabeçalhos e pastilhas da lista
+            AtualizarFaixaMeses(anoSel, Enumerable.Range(1, 12).Select(m => doAno.Count(i => i.Data.Month == m)).ToArray());
+            TxtCabecalhoMeses.Text = $"Intervenções por mês · {anoSel}";
+            var mesIdx = CmbMes.SelectedIndex;
+            TxtCabecalhoLista.Text = mesIdx > 0 ? $"Intervenções · {NomesMeses[mesIdx - 1]} {anoSel}" : $"Intervenções · {anoSel}";
+            TxtChipIntervencoes.Text = _visiveis.Count == 1 ? "1 intervenção" : $"{_visiveis.Count} intervenções";
+            var nEscolas = _visiveis.Select(i => i.EscolaId).Distinct().Count();
+            TxtChipEscolas.Text = nEscolas == 1 ? "1 escola" : $"{nEscolas} escolas";
+            var nAreas = _visiveis.SelectMany(i => i.Categorias).Count();
+            TxtChipEquipamento.Text = nAreas == 1 ? "1 área" : $"{nAreas} áreas";
         }
         catch (Exception ex)
         {
             // Os indicadores laterais são informativos: uma falha não pode impedir o módulo de abrir.
             System.Diagnostics.Debug.WriteLine($"Painel lateral: {ex.Message}");
+        }
+    }
+
+    // =========================================================================
+    // v16.36: faixa de meses (Todos + 12 meses), clicável, com o total e uma barra relativa
+    // =========================================================================
+
+    private readonly List<(RadioButton Botao, TextBlock Total, ColumnDefinition Cheio, ColumnDefinition Vazio)> _pastilhasMes = new();
+    private bool _aAtualizarFaixa;
+
+    private void AtualizarFaixaMeses(int ano, int[] porMes)
+    {
+        if (_pastilhasMes.Count == 0) ConstruirFaixaMeses();
+        _aAtualizarFaixa = true;
+        var max = Math.Max(1, porMes.Max());
+        for (var i = 0; i < _pastilhasMes.Count; i++)
+        {
+            var (botao, total, cheio, vazio) = _pastilhasMes[i];
+            var valor = i == 0 ? porMes.Sum() : porMes[i - 1];
+            total.Text = valor.ToString("N0", PtModerno);
+            var pct = i == 0 ? 1.0 : (double)valor / max;
+            cheio.Width = new GridLength(Math.Max(pct, 0.0001), GridUnitType.Star);
+            vazio.Width = new GridLength(Math.Max(1 - pct, 0.0001), GridUnitType.Star);
+            botao.IsChecked = CmbMes.SelectedIndex == i;
+            botao.ToolTip = i == 0 ? $"Todo o ano de {ano}" : $"{NomesMeses[i - 1]} de {ano}: {valor} intervenção(ões)";
+            botao.FontWeight = ano == DateTime.Today.Year && i == DateTime.Today.Month ? FontWeights.Bold : FontWeights.Normal;
+        }
+        _aAtualizarFaixa = false;
+    }
+
+    private void ConstruirFaixaMeses()
+    {
+        var abrev = new[] { "Ano", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
+        for (var i = 0; i < 13; i++)
+        {
+            var indice = i;
+            var conteudo = new StackPanel();
+            conteudo.Children.Add(new TextBlock { Text = abrev[i].ToUpperInvariant(), FontSize = 10.5, FontWeight = FontWeights.Bold, Opacity = 0.75 });
+            var total = new TextBlock { Text = "0", FontSize = 20, FontWeight = FontWeights.ExtraBold, Margin = new Thickness(0, -1, 0, 3) };
+            conteudo.Children.Add(total);
+            var trilho = new WpfGrid { Height = 4 };
+            var cheio = new ColumnDefinition();
+            var vazio = new ColumnDefinition();
+            trilho.ColumnDefinitions.Add(cheio);
+            trilho.ColumnDefinitions.Add(vazio);
+            var fundo = new Border { CornerRadius = new CornerRadius(2) }.ComCor(Border.BackgroundProperty, "BrushTrack");
+            WpfGrid.SetColumnSpan(fundo, 2);
+            trilho.Children.Add(fundo);
+            trilho.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = CoresDestaque.Pincel(i == 0 ? "turquesa" : "ambar") });
+            conteudo.Children.Add(trilho);
+
+            var botao = new RadioButton { Content = conteudo, GroupName = "FaixaMeses" };
+            botao.SetResourceReference(StyleProperty, "PastilhaMes");
+            botao.Checked += (_, _) =>
+            {
+                if (_aAtualizarFaixa || CmbMes.SelectedIndex == indice) return;
+                CmbMes.SelectedIndex = indice; // dispara Filtro_Changed → Recarregar
+            };
+            FaixaMeses.Children.Add(botao);
+            _pastilhasMes.Add((botao, total, cheio, vazio));
         }
     }
 }

@@ -432,3 +432,41 @@ public class AvatarIniciais : Border
         BorderBrush = CoresDestaque.Pincel(Cor);
     }
 }
+
+/// <summary>v16.43 — Barra única dividida em segmentos proporcionais (peso de cada valor), com
+/// cantos arredondados e o detalhe de cada segmento na dica. Usada nas colunas laterais dos módulos
+/// (obsolescência, sistemas operativos, armazenamento…).</summary>
+public class BarraSegmentada : Border
+{
+    private readonly Grid _interior = new();
+
+    public BarraSegmentada()
+    {
+        Height = 12;
+        CornerRadius = new CornerRadius(6);
+        ClipToBounds = true;
+        Child = _interior;
+        SizeChanged += (_, _) => Clip = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), 6, 6);
+    }
+
+    public void Definir(IEnumerable<(string Nome, double Valor, string Cor)> segmentos)
+    {
+        var lista = segmentos.Where(s => s.Valor > 0).ToList();
+        var total = lista.Sum(s => s.Valor);
+        _interior.Children.Clear();
+        _interior.ColumnDefinitions.Clear();
+        Visibility = total <= 0 ? Visibility.Collapsed : Visibility.Visible;
+        for (var i = 0; i < lista.Count; i++)
+        {
+            _interior.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(lista[i].Valor, GridUnitType.Star) });
+            var seg = new Border
+            {
+                Background = CoresDestaque.Pincel(lista[i].Cor),
+                Margin = new Thickness(0, 0, i < lista.Count - 1 ? 2 : 0, 0),
+                ToolTip = $"{lista[i].Nome}: {lista[i].Valor:0} ({lista[i].Valor * 100 / total:0}%)"
+            };
+            Grid.SetColumn(seg, i);
+            _interior.Children.Add(seg);
+        }
+    }
+}

@@ -79,13 +79,13 @@
                         <TextBlock Text="Escolas, equipamento, intervenções e pedidos do Município de Leiria — num só lugar."
                                    FontSize="13" Foreground="#B6D4EA" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" Margin="0,6,0,0"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
-                            <Border CornerRadius="999" Padding="12,5" Background="#1FFFFFFF" Margin="0,0,8,0">
+                            <Border CornerRadius="6" Padding="12,5" Background="#1FFFFFFF" Margin="0,0,8,0">
                                 <TextBlock Text="Informação" FontSize="11.5" FontWeight="SemiBold" Foreground="#CFF4FA"/>
                             </Border>
-                            <Border CornerRadius="999" Padding="12,5" Background="#1FFFFFFF" Margin="0,0,8,0">
+                            <Border CornerRadius="6" Padding="12,5" Background="#1FFFFFFF" Margin="0,0,8,0">
                                 <TextBlock Text="Inovação" FontSize="11.5" FontWeight="SemiBold" Foreground="#CFF4FA"/>
                             </Border>
-                            <Border CornerRadius="999" Padding="12,5" Background="#1FFFFFFF">
+                            <Border CornerRadius="6" Padding="12,5" Background="#1FFFFFFF">
                                 <TextBlock Text="Soluções" FontSize="11.5" FontWeight="SemiBold" Foreground="#CFF4FA"/>
                             </Border>
                         </StackPanel>

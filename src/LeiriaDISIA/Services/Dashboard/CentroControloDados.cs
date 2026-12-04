@@ -22,6 +22,9 @@ public class CentroControloDados
     public int DisiaAntParcial { get; set; }
 
     public int TotalHistorico { get; set; }
+    /// <summary>v16.44: intervenções não contadas no histórico por terem data inválida (ex.:
+    /// importada como 1900) ou futura — mostradas como "por rever" na faixa de números.</summary>
+    public int HistoricoPorRever { get; set; }
     public int IntervAno { get; set; }
     public int IntervMes { get; set; }
     public int IntervMesAnt { get; set; }
@@ -133,6 +136,10 @@ public class PedidosCc
     public int Concl { get; set; }
     public int Fim { get; set; }
     public double? TmMes { get; set; }
+    /// <summary>v16.44: tempo médio e mediana dos pedidos CONCLUÍDOS no mês (a mesma população do
+    /// anel "até 7 dias"); TmMes é dos pedidos FEITOS no mês — misturá-los dava números incoerentes.</summary>
+    public double? TmConcl { get; set; }
+    public double? Mediana { get; set; }
     public double? TmAnt { get; set; }
     public double? TmAno { get; set; }
     public double? Pct7 { get; set; }

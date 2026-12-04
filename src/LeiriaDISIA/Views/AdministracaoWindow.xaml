@@ -76,7 +76,7 @@
                                         <services:FaixaGradiente Cor="{Binding CorCartao}" Height="46" VerticalAlignment="Top" CornerRadius="13,13,0,0"/>
                                         <StackPanel Margin="14,18,14,14">
                                             <DockPanel>
-                                                <Border x:Name="Pill" DockPanel.Dock="Right" VerticalAlignment="Bottom" CornerRadius="999" Padding="9,2" Background="{DynamicResource BrushSuccessBackground}">
+                                                <Border x:Name="Pill" DockPanel.Dock="Right" VerticalAlignment="Bottom" CornerRadius="6" Padding="9,2" Background="{DynamicResource BrushSuccessBackground}">
                                                     <TextBlock x:Name="PillTxt" Text="{Binding EstadoTexto}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushSuccessText}"/>
                                                 </Border>
                                                 <services:AvatarIniciais Cor="{Binding CorCartao}" Texto="{Binding Iniciais}" HorizontalAlignment="Left"/>

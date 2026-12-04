@@ -13,20 +13,6 @@
                 <HeaderedContentControl Style="{StaticResource Cartao}" Tag="relatorio" Margin="0,0,0,14" services:LayoutModerno.Cor="azul">
                     <HeaderedContentControl.Header>
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,14,0,0">
-                                <Button Style="{StaticResource ReportButton}" Click="GerarMensal_Click" Padding="14,7" Margin="8,0,0,0" FontSize="12.5">
-                                    <StackPanel Orientation="Horizontal">
-                                        <services:Icone Nome="relatorio" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                                        <TextBlock Text="Gerar Relatório Mensal (.docx)" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource PrimaryButton}" Click="GerarMensalPdf_Click" Padding="14,7" Margin="8,0,0,0" FontSize="12.5">
-                                    <StackPanel Orientation="Horizontal">
-                                        <services:Icone Nome="relatorio" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                                        <TextBlock Text="Gerar Relatório Mensal (.pdf)" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Relatório mensal de atividades"/>
                                 <TextBlock Text="Intervenções nas escolas e atividades da DISIA · preencha uma vez e gere em PDF (capa, índice, gráficos, SIGA e reflexão) ou Word" FontSize="11.5" FontWeight="Normal" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap"/>
@@ -39,102 +25,92 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="21*" MinWidth="260"/>
-                                <!-- Bloco 1: Dados Gerais -->
+                                <ColumnDefinition Width="24*" MinWidth="300"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <!-- Separador -->
-                                <ColumnDefinition Width="22*" MinWidth="300"/>
-                                <!-- Bloco 2: Plataforma SIGA -->
+                                <ColumnDefinition Width="46*" MinWidth="320"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <!-- Separador -->
-                                <ColumnDefinition Width="30*" MinWidth="220"/>
-                                <!-- Bloco 3: Reflexão Crítica (preenche o espaço restante) -->
-                                <ColumnDefinition Width="Auto"/>
-                                <!-- Separador -->
-                                <ColumnDefinition Width="12*" MinWidth="170"/>
-                                <!-- Bloco 4: Relatório Anual -->
+                                <ColumnDefinition Width="22*" MinWidth="280"/>
                             </Grid.ColumnDefinitions>
                             <!-- Bloco 1: Dados Gerais -->
+                            <!-- Bloco 2: Plataforma SIGA + imagens -->
+                            <!-- Bloco 3: Reflexão Crítica — preenche verticalmente todo o espaço disponível -->
+                            <!-- Bloco 4: Relatório Anual (ao lado da Reflexão Crítica) -->
                             <StackPanel Grid.Column="0" Margin="0,0,20,0">
-                                <TextBlock Text="Dados Gerais" FontWeight="Bold" Foreground="{DynamicResource BrushPrimaryText}" Margin="0,0,0,8"/>
-                                <TextBlock Text="Ano" FontWeight="SemiBold"/>
-                                <ComboBox x:Name="CmbAno" Margin="0,4,0,10" SelectionChanged="CmbAnoMes_SelectionChanged"/>
-                                <TextBlock Text="Mês" FontWeight="SemiBold"/>
-                                <ComboBox x:Name="CmbMes" Margin="0,4,0,10" SelectionChanged="CmbAnoMes_SelectionChanged"/>
-                                <TextBlock Text="Autor" FontWeight="SemiBold"/>
-                                <TextBox x:Name="TxtAutor" Text="Paulo Miguel Nunes Penicheiro" Margin="0,4,0,10"/>
-                                <TextBlock Text="Divisão" FontWeight="SemiBold"/>
-                                <TextBox x:Name="TxtDivisao" Text="DISIA – Divisão de Sistemas de Informação e Aplicações" Margin="0,4,0,10" TextWrapping="Wrap"/>
-                                <TextBlock Text="Telefone" FontWeight="SemiBold"/>
-                                <TextBox x:Name="TxtTelefone" Margin="0,4,0,10"/>
-                                <TextBlock Text="Email" FontWeight="SemiBold"/>
-                                <TextBox x:Name="TxtEmail" Margin="0,4,0,0"/>
+                                <TextBlock Text="Dados gerais" FontWeight="Bold" Margin="0,0,0,8" Foreground="{DynamicResource BrushPrimaryText}"/>
+                                <UniformGrid Columns="2" Margin="0,0,0,10">
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="Ano" Style="{StaticResource RotuloCampo}"/>
+                                        <ComboBox x:Name="CmbAno" Margin="0" SelectionChanged="CmbAnoMes_SelectionChanged"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="6,0,0,0">
+                                        <TextBlock Text="Mês" Style="{StaticResource RotuloCampo}"/>
+                                        <ComboBox x:Name="CmbMes" Margin="0" SelectionChanged="CmbAnoMes_SelectionChanged"/>
+                                    </StackPanel>
+                                </UniformGrid>
+                                <StackPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Autor" Style="{StaticResource RotuloCampo}"/>
+                                    <TextBox x:Name="TxtAutor" Text="Paulo Miguel Nunes Penicheiro" Margin="0"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Divisão" Style="{StaticResource RotuloCampo}"/>
+                                    <TextBox x:Name="TxtDivisao" Text="DISIA – Divisão de Sistemas de Informação e Aplicações" Margin="0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <UniformGrid Columns="2" Margin="0,0,0,18">
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="Telefone" Style="{StaticResource RotuloCampo}"/>
+                                        <TextBox x:Name="TxtTelefone" Margin="0"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="6,0,0,0">
+                                        <TextBlock Text="Email" Style="{StaticResource RotuloCampo}"/>
+                                        <TextBox x:Name="TxtEmail" Margin="0"/>
+                                    </StackPanel>
+                                </UniformGrid>
+                                <TextBlock Text="Plataforma SIGA — dados do mês" FontWeight="Bold" Margin="0,0,0,8" Foreground="{DynamicResource BrushPrimaryText}"/>
+                                <UniformGrid Columns="2">
+                                    <StackPanel Margin="0,0,8,10">
+                                        <TextBlock Text="Alt. tipificação" Style="{StaticResource RotuloCampo}"/>
+                                        <TextBox x:Name="TxtTotalTipificacao" Margin="0" TextAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,10">
+                                        <TextBlock Text="Estado de tickets" Style="{StaticResource RotuloCampo}"/>
+                                        <TextBox x:Name="TxtTotalEstadoTickets" Margin="0" TextAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,10">
+                                        <TextBlock Text="Alt. passwords" Style="{StaticResource RotuloCampo}"/>
+                                        <TextBox x:Name="TxtTotalPasswords" Margin="0" TextAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,10">
+                                        <TextBlock Text="Utilizadores criados" Style="{StaticResource RotuloCampo}"/>
+                                        <TextBox x:Name="TxtTotalUtilizadoresCriados" Margin="0" TextAlignment="Center"/>
+                                    </StackPanel>
+                                </UniformGrid>
+                                <StackPanel Margin="0,0,0,10" Visibility="Collapsed">
+                                    <TextBlock Text="Imagem: Pedidos SIGA" FontSize="11" FontWeight="SemiBold"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
+                                        <Button Style="{StaticResource AdminButtonOrange}" HorizontalAlignment="Left" Click="AnexarImagemPedidosSiga_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <services:Icone Nome="imagem" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Anexar Imagem..." VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock x:Name="TxtNomeImagemPedidos" Text="(nenhuma imagem anexada)" FontSize="10" Foreground="{DynamicResource BrushTextSecondary}"/>
+                                </StackPanel>
+                                <StackPanel Visibility="Collapsed">
+                                    <TextBlock Text="Imagem: Workflows SIGA" FontSize="11" FontWeight="SemiBold"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
+                                        <Button Style="{StaticResource AdminButtonOrange}" HorizontalAlignment="Left" Click="AnexarImagemWorkflowSiga_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <services:Icone Nome="imagem" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Anexar Imagem..." VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock x:Name="TxtNomeImagemWorkflow" Text="(nenhuma imagem anexada)" FontSize="10" Foreground="{DynamicResource BrushTextSecondary}"/>
+                                </StackPanel>
                             </StackPanel>
                             <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BrushBorder}" Margin="0,0,20,0"/>
-                            <!-- Bloco 2: Plataforma SIGA + imagens -->
-                            <StackPanel Grid.Column="2" Margin="0,0,20,0">
-                                <TextBlock Text="Plataforma SIGA — dados do mês" FontWeight="Bold" Foreground="{DynamicResource BrushPrimaryText}" Margin="0,0,0,8"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <StackPanel Margin="0,0,14,0" Width="130">
-                                        <TextBlock Text="Total Alt. Tipificação" FontSize="11" FontWeight="SemiBold"/>
-                                        <TextBox x:Name="TxtTotalTipificacao" Margin="0,4,0,0" TextAlignment="Center"/>
-                                    </StackPanel>
-                                    <StackPanel Margin="0,0,14,0" Width="130">
-                                        <TextBlock Text="Total Estado de Tickets" FontSize="11" FontWeight="SemiBold"/>
-                                        <TextBox x:Name="TxtTotalEstadoTickets" Margin="0,4,0,0" TextAlignment="Center"/>
-                                    </StackPanel>
-                                    <StackPanel Width="130">
-                                        <TextBlock Text="Total Alt. Passwords" FontSize="11" FontWeight="SemiBold"/>
-                                        <TextBox x:Name="TxtTotalPasswords" Margin="0,4,0,0" HorizontalAlignment="Center" Width="126" TextAlignment="Center"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <StackPanel Width="130">
-                                        <TextBlock Text="Total Utilizadores Criados" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        <TextBox x:Name="TxtTotalUtilizadoresCriados" Margin="0,4,0,0" TextAlignment="Center"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <!-- Os dois botões de imagem passam a ficar um por baixo do outro (em vez de lado a
-                                         lado): quando o título da 1ª imagem era mais comprido, o 2º botão "deslizava"
-                                         para a direita e o bloco ficava desalinhado. -->
-                                <StackPanel Margin="0,0,0,0">
-                                    <!-- v16.18: a imagem dos Pedidos SIGA deixou de entrar no relatório mensal: foi
-                                             substituída por um resumo gerado a partir do módulo de Pedidos (pedidos
-                                             recebidos pela plataforma, estado e pedidos por resolver). Campo escondido,
-                                             sem apagar código nem a coluna da base de dados. -->
-                                    <StackPanel Margin="0,0,0,10" Visibility="Collapsed">
-                                        <TextBlock Text="Imagem: Pedidos SIGA" FontSize="11" FontWeight="SemiBold"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
-                                            <Button Style="{StaticResource AdminButtonOrange}" HorizontalAlignment="Left" Click="AnexarImagemPedidosSiga_Click">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <services:Icone Nome="imagem" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                                                    <TextBlock Text="Anexar Imagem..." VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="TxtNomeImagemPedidos" Text="(nenhuma imagem anexada)" FontSize="10" Foreground="{DynamicResource BrushTextSecondary}"/>
-                                    </StackPanel>
-                                    <!-- A imagem dos Workflows SIGA deixou de entrar no relatório mensal: foi
-                                             substituída por um gráfico gerado a partir dos 4 totais acima, com um
-                                             pequeno texto explicativo (ver RelatorioService.TextoAtividadesSiga). O
-                                             campo fica escondido, sem apagar código nem a coluna da base de dados. -->
-                                    <StackPanel Visibility="Collapsed">
-                                        <TextBlock Text="Imagem: Workflows SIGA" FontSize="11" FontWeight="SemiBold"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
-                                            <Button Style="{StaticResource AdminButtonOrange}" HorizontalAlignment="Left" Click="AnexarImagemWorkflowSiga_Click">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <services:Icone Nome="imagem" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                                                    <TextBlock Text="Anexar Imagem..." VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="TxtNomeImagemWorkflow" Text="(nenhuma imagem anexada)" FontSize="10" Foreground="{DynamicResource BrushTextSecondary}"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-                            <Border Grid.Column="3" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BrushBorder}" Margin="0,0,20,0"/>
-                            <!-- Bloco 3: Reflexão Crítica — preenche verticalmente todo o espaço disponível -->
-                            <DockPanel Grid.Column="4" LastChildFill="True" VerticalAlignment="Stretch" ClipToBounds="True">
+                            <DockPanel Grid.Column="2" LastChildFill="True" VerticalAlignment="Stretch" ClipToBounds="True">
                                 <!-- Cabeçalho fixo no topo -->
                                 <StackPanel DockPanel.Dock="Top">
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -185,25 +161,47 @@
                                     <TextBox Grid.Row="7" x:Name="TxtNotaFinal" Margin="0,0,0,0" AcceptsReturn="True" TextWrapping="Wrap" VerticalAlignment="Stretch" VerticalScrollBarVisibility="Auto" TextAlignment="Center"/>
                                 </Grid>
                             </DockPanel>
-                            <Border Grid.Column="5" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BrushBorder}" Margin="20,0,20,0"/>
-                            <!-- Bloco 4: Relatório Anual (ao lado da Reflexão Crítica) -->
-                            <StackPanel Grid.Column="6">
-                                <TextBlock Text="Relatório Anual" FontWeight="Bold" Foreground="{DynamicResource BrushPrimaryText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                <TextBlock Text="Relatório completo do ano selecionado (usa o Ano escolhido acima): análises, gráficos, conclusões e propostas." TextWrapping="Wrap" FontSize="10.5" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10"/>
-                                <!-- Aviso "inventário em curso" no capítulo do parque informático dos dois
-                                         relatórios anuais em PDF — desligar quando o inventário estiver completo. -->
-                                <CheckBox x:Name="ChkInventarioEmCurso" IsChecked="True" Margin="0,0,0,8" FontSize="10.5" Content="Parque ainda em inventariação (mostrar aviso)" ToolTip="Mostra, no capítulo do parque informático, um aviso de que o inventário ainda não está completo e está a ser feito à medida que se realizam as intervenções nas escolas."/>
-                                <!-- Relatório Anual em PDF (A4 retrato) — ver Services/RelatorioAnual. -->
-                                <Button Style="{StaticResource ReportButton}" Click="GerarAnualPdf_Click" Padding="8,10" HorizontalAlignment="Stretch" Margin="0,0,0,6">
-                                    <StackPanel Orientation="Horizontal">
-                                        <services:Icone Nome="grafico" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
-                                        <TextBlock Text="Gerar Relatório Anual (PDF)" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                    </StackPanel>
+                            <Border Grid.Column="3" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BrushBorder}" Margin="20,0,20,0"/>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Gerar relatório mensal" FontWeight="Bold" Margin="0,0,0,2" Foreground="{DynamicResource BrushPrimaryText}"/>
+                                <TextBlock FontSize="11.5" Margin="0,0,0,10" TextWrapping="Wrap" x:Name="TxtPeriodoMensal" Foreground="{DynamicResource BrushTextMuted}"/>
+                                <Button Click="GerarMensalPdf_Click" Style="{StaticResource PrimaryButton}" Padding="14,14" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <services:Icone Nome="relatorio" FontSize="22" Margin="2,0,12,0" VerticalAlignment="Center" DockPanel.Dock="Left" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Relatório mensal (PDF)" FontSize="14" FontWeight="Bold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            <TextBlock Text="Capa, índice, gráficos, SIGA e reflexão — pronto a enviar" FontSize="11" Opacity="0.85" TextWrapping="Wrap" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        </StackPanel>
+                                    </DockPanel>
                                 </Button>
-                                <Button Content="Resumo Anual (.docx)" Style="{StaticResource ReportButton}" Click="GerarAnual_Click" Padding="8,6" HorizontalAlignment="Stretch"/>
-                                <!-- Versão só com o trabalho nas escolas (sem Atividades da DISIA), para
+                                <Button Click="GerarMensal_Click" Style="{StaticResource ReportButton}" Padding="14,10" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <services:Icone Nome="editar" FontSize="22" Margin="2,0,12,0" VerticalAlignment="Center" DockPanel.Dock="Left" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Relatório mensal (Word)" FontSize="14" FontWeight="Bold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            <TextBlock Text="Ficheiro .docx editável" FontSize="11" Opacity="0.85" TextWrapping="Wrap" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Border BorderThickness="0,1,0,0" Margin="0,10,0,14" BorderBrush="{DynamicResource BrushBorder}"/>
+                                <StackPanel>
+                                    <TextBlock Text="Relatório Anual" FontWeight="Bold" Foreground="{DynamicResource BrushPrimaryText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                    <TextBlock Text="Relatório completo do ano selecionado (usa o Ano escolhido acima): análises, gráficos, conclusões e propostas." TextWrapping="Wrap" FontSize="10.5" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10"/>
+                                    <!-- Aviso "inventário em curso" no capítulo do parque informático dos dois
+                                         relatórios anuais em PDF — desligar quando o inventário estiver completo. -->
+                                    <CheckBox x:Name="ChkInventarioEmCurso" IsChecked="True" Margin="0,0,0,8" FontSize="10.5" Content="Parque ainda em inventariação (mostrar aviso)" ToolTip="Mostra, no capítulo do parque informático, um aviso de que o inventário ainda não está completo e está a ser feito à medida que se realizam as intervenções nas escolas."/>
+                                    <!-- Relatório Anual em PDF (A4 retrato) — ver Services/RelatorioAnual. -->
+                                    <Button Style="{StaticResource ReportButton}" Click="GerarAnualPdf_Click" Padding="8,10" HorizontalAlignment="Stretch" Margin="0,0,0,6">
+                                        <StackPanel Orientation="Horizontal">
+                                            <services:Icone Nome="grafico" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,7,0"/>
+                                            <TextBlock Text="Gerar Relatório Anual (PDF)" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Content="Resumo Anual (.docx)" Style="{StaticResource ReportButton}" Click="GerarAnual_Click" Padding="8,6" HorizontalAlignment="Stretch"/>
+                                    <!-- Versão só com o trabalho nas escolas (sem Atividades da DISIA), para
                                          enviar à Divisão de Educação — ver RelatorioAnualDados.ApenasEscolas. -->
-                                <Button Content="Relatório Anual — Escolas (PDF)" Style="{StaticResource ReportButton}" Click="GerarAnualEscolasPdf_Click" Padding="8,8" Margin="0,6,0,0" HorizontalAlignment="Stretch" ToolTip="Igual ao Relatório Anual, mas só com o trabalho nas escolas (sem as Atividades da DISIA) — para enviar à Divisão de Educação"/>
+                                    <Button Content="Relatório Anual — Escolas (PDF)" Style="{StaticResource ReportButton}" Click="GerarAnualEscolasPdf_Click" Padding="8,8" Margin="0,6,0,0" HorizontalAlignment="Stretch" ToolTip="Igual ao Relatório Anual, mas só com o trabalho nas escolas (sem as Atividades da DISIA) — para enviar à Divisão de Educação"/>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
                         <TextBlock DockPanel.Dock="Bottom" Text="O Ano definido aqui também é usado pelo botão &quot;Ano&quot; dos outros separadores. Os botões &quot;Mês Escolhido&quot; perguntam sempre o mês na altura, independentemente do que estiver aqui; os botões &quot;Mês Corrente&quot; usam sempre o mês de hoje." TextWrapping="Wrap" FontSize="11" FontStyle="Italic" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,10,0,0"/>

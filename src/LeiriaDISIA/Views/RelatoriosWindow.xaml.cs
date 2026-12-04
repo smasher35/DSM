@@ -54,6 +54,8 @@ public partial class RelatoriosWindow : Window
 
         if (KpiRelPeriodo != null)
             KpiRelPeriodo.Valor = $"{NomesMeses[CmbMes.SelectedIndex][..3]} {ano}";
+        if (TxtPeriodoMensal != null)
+            TxtPeriodoMensal.Text = $"Período: {NomesMeses[CmbMes.SelectedIndex]} de {ano} (escolha o ano e o mês em Dados gerais)";
 
         TxtTotalTipificacao.Text = "";
         TxtTotalEstadoTickets.Text = "";

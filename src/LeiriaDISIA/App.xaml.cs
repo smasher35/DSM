@@ -30,6 +30,8 @@ public partial class App : Application
         Services.TitleBarService.AplicarCorSobria(janela);
         // v16.23: janelas de diálogo maiores do que o ecrã (portáteis, escala de 125%/150%)
         Services.LayoutEcra.AjustarAoEcra(janela);
+        // v16.41: fundo desfocado enquanto um diálogo/painel está aberto
+        Services.FundoDesfocado.Aplicar(janela);
     }
 
     protected override void OnStartup(StartupEventArgs e)

@@ -318,16 +318,10 @@ public static class LayoutModerno
             }
         }
 
-        var opacidade = fundo?.Opacity ?? 1;
-        if (fundo != null) fundo.Opacity = 0.6;
-
         painel.Closed += (_, _) =>
         {
-            if (fundo != null)
-            {
-                fundo.Opacity = opacidade;
-                fundo.Margin = margemOriginal;
-            }
+            // (o desfoque e o esbatido do fundo são feitos por FundoDesfocado, para todos os diálogos)
+            if (fundo != null) fundo.Margin = margemOriginal;
             if (moveu) dono.Left = esquerdaOriginal;
         };
     }

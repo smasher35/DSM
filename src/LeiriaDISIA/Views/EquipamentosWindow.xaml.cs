@@ -48,19 +48,6 @@ public partial class EquipamentosWindow : Window
         // confortavelmente dentro desse teto e continua a aparecer por completo, sem scroll.
 // v16.26: ScrollCabecalho.MaxHeight = Math.Max(280, SystemParameters.WorkArea.Height * 0.5);
 
-        // Modo Compacto (Administração → Aparência): troca os 3 gauges grandes por 3 barras finas
-        // no painel "Distribuição por Obsolescência" — os gauges (140x140 cada) são o maior
-        // consumidor de altura do cabeçalho a seguir aos cartões-resumo; em ecrãs pequenos, isto
-        // devolve espaço a sério à lista de equipamento por baixo. Ambos os painéis são
-        // atualizados em AtualizarResumo (ver mais abaixo) — só a visibilidade é decidida aqui,
-        // uma única vez, na abertura da janela.
-        if (Services.JanelaCompactaService.Ativo)
-        {
-            _modoCompacto = true;
-            PainelObsolescenciaNormal.Visibility = Visibility.Collapsed;
-            PainelObsolescenciaCompacto.Visibility = Visibility.Visible;
-        }
-
         Recarregar();
     }
 
@@ -75,19 +62,100 @@ public partial class EquipamentosWindow : Window
     private void AplicarFiltro()
     {
         var termo = TxtPesquisa?.Text?.Trim();
-        _visiveis = string.IsNullOrWhiteSpace(termo)
+        var base_ = string.IsNullOrWhiteSpace(termo)
             ? _todos
             : _todos.Where(e =>
                 e.NumeroSerie.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
                 e.NumeroInventario.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
                 (e.Tipo?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (e.Marca?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (e.Modelo?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (e.Escola?.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false)
             ).ToList();
+
+        // v16.43: filtro rápido de obsolescência (barra de ferramentas) e de tipo (faixa de tipos).
+        if (_filtroObsolescencia is { } nivel)
+            base_ = base_.Where(e => e.Obsolescencia.Nivel == nivel).ToList();
+        AtualizarFaixaTipos(base_);
+        _visiveis = _filtroTipo == null
+            ? base_
+            : base_.Where(e => string.Equals((e.Tipo ?? "").Trim(), _filtroTipo, StringComparison.OrdinalIgnoreCase)).ToList();
 
         Grid.ItemsSource = _visiveis;
         AtualizarResumo(_visiveis);
         AtualizarPainelModerno();
+        CartaoDestaques.Visibility = PainelMaisIntervencionado.Visibility == Visibility.Visible
+            || PainelEscolaMaisIntervencionada.Visibility == Visibility.Visible
+            || PainelAgrupamentoMaisIntervencionado.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+
+        TxtCabecalhoLista.Text = _filtroTipo == null ? "Equipamento" : $"Equipamento · {_filtroTipo}";
+        TxtChipEquipamentos.Text = _visiveis.Count == 1 ? "1 equipamento" : $"{_visiveis.Count:N0} equipamentos";
+        var nEscolas = _visiveis.Where(e => e.EscolaId != null).Select(e => e.EscolaId).Distinct().Count();
+        TxtChipEscolas.Text = nEscolas == 1 ? "1 escola" : $"{nEscolas} escolas";
+        var nObsoletos = _visiveis.Count(e => e.Obsolescencia.Nivel == NivelObsolescencia.Obsoleto);
+        TxtChipObsoletos.Text = nObsoletos == 1 ? "1 obsoleto" : $"{nObsoletos} obsoletos";
+    }
+
+    // =========================================================================
+    // v16.43: faixa de tipos e filtro de obsolescência
+    // =========================================================================
+
+    private string? _filtroTipo;
+    private NivelObsolescencia? _filtroObsolescencia;
+    private bool _aAtualizarFaixa;
+
+    private void FiltroObs_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded && _todos.Count == 0) return;
+        _filtroObsolescencia = sender == FiltroObsAtual ? NivelObsolescencia.Atual
+            : sender == FiltroObsMonitorizar ? NivelObsolescencia.AMonitorizar
+            : sender == FiltroObsObsoleto ? NivelObsolescencia.Obsoleto
+            : sender == FiltroObsSemDados ? NivelObsolescencia.SemDados
+            : null;
+        AplicarFiltro();
+    }
+
+    private void AtualizarFaixaTipos(List<Equipamento> base_)
+    {
+        if (FaixaTipos == null) return;
+        var grupos = base_.GroupBy(e => string.IsNullOrWhiteSpace(e.Tipo) ? "Outro" : e.Tipo!.Trim())
+            .Select(g => (Tipo: g.Key, Total: g.Count()))
+            .OrderByDescending(g => g.Total).ToList();
+        // um tipo escolhido que deixou de existir com os outros filtros continua na faixa (a 0)
+        if (_filtroTipo != null && !grupos.Any(g => g.Tipo.Equals(_filtroTipo, StringComparison.OrdinalIgnoreCase)))
+            grupos.Add((_filtroTipo, 0));
+
+        _aAtualizarFaixa = true;
+        FaixaTipos.Children.Clear();
+        FaixaTipos.Children.Add(CriarPastilhaTipo(null, "Todos", base_.Count, "lista", "roxo"));
+        foreach (var (tipo, total) in grupos)
+            FaixaTipos.Children.Add(CriarPastilhaTipo(tipo, tipo, total, IconeEquipamento.Para(tipo), IconeEquipamento.CorPara(tipo)));
+        _aAtualizarFaixa = false;
+    }
+
+    private RadioButton CriarPastilhaTipo(string? tipo, string rotulo, int total, string icone, string cor)
+    {
+        var conteudo = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+        conteudo.Children.Add(new IconeTile { Nome = icone, Cor = cor, Tamanho = 30, Margin = new Thickness(0, 0, 9, 0) });
+        var textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        textos.Children.Add(new TextBlock { Text = total.ToString("N0", PtModerno), FontSize = 16, FontWeight = FontWeights.ExtraBold });
+        textos.Children.Add(new TextBlock { Text = rotulo, FontSize = 11, Opacity = 0.8, MaxWidth = 150, TextTrimming = TextTrimming.CharacterEllipsis });
+        conteudo.Children.Add(textos);
+
+        var botao = new RadioButton
+        {
+            Content = conteudo, GroupName = "FaixaTipos", Margin = new Thickness(0, 0, 8, 8), ToolTip = rotulo,
+            IsChecked = string.Equals(tipo, _filtroTipo, StringComparison.OrdinalIgnoreCase)
+        };
+        botao.SetResourceReference(StyleProperty, "PastilhaTipo");
+        botao.Checked += (_, _) =>
+        {
+            if (_aAtualizarFaixa) return;
+            _filtroTipo = tipo;
+            // adia o recálculo para depois do clique (a faixa é reconstruída por AplicarFiltro)
+            Dispatcher.BeginInvoke(new Action(AplicarFiltro));
+        };
+        return botao;
     }
 
     /// <summary>Atualiza o painel de resumo acima da DataGrid (cartões com totais dos principais
@@ -126,32 +194,21 @@ public partial class EquipamentosWindow : Window
         var totalObsoleto = visiveis.Count(e => e.Obsolescencia.Nivel == NivelObsolescencia.Obsoleto);
 
         TxtTotalObsolescencia.Text = total == 0
-            ? "% de equipamento em cada nível de obsolescência (sem equipamento a apresentar)"
-            : $"% de equipamento em cada nível de obsolescência ({total} equipamentos)";
-
-        // DashboardView.ConstruirGaugePercentagem já trata total == 0 devolvendo 0%, em vez de
-        // dividir por zero (ver Views/DashboardView.xaml.cs).
-        GaugeObsolescenciaAtual.Series = DashboardView.ConstruirGaugePercentagem(totalAtual, total, "#22C55E");
-        TxtGaugeObsolescenciaAtual.Text = $"{totalAtual} / {total}";
-
-        GaugeObsolescenciaMonitorizar.Series = DashboardView.ConstruirGaugePercentagem(totalMonitorizar, total, "#F59E0B");
-        TxtGaugeObsolescenciaMonitorizar.Text = $"{totalMonitorizar} / {total}";
-
-        GaugeObsolescenciaObsoleto.Series = DashboardView.ConstruirGaugePercentagem(totalObsoleto, total, "#EF4444");
-        TxtGaugeObsolescenciaObsoleto.Text = $"{totalObsoleto} / {total}";
-
-        // Versão compacta (Modo Compacto) do mesmo resumo — 3 barras finas em vez dos 3 gauges
-        // acima. As colunas "Cheia"/"Vazia" de cada barra usam larguras em "*" (estrela) — que se
-        // ajustam automaticamente à largura real do ecrã — em vez de pixels fixos, para a barra
-        // preencher corretamente a percentagem certa seja qual for o tamanho da janela.
-        AtualizarBarraCompacta(ColBarraAtualCheia, ColBarraAtualVazia, TxtBarraAtual, totalAtual, total);
-        AtualizarBarraCompacta(ColBarraMonitorizarCheia, ColBarraMonitorizarVazia, TxtBarraMonitorizar, totalMonitorizar, total);
-        AtualizarBarraCompacta(ColBarraObsoletoCheia, ColBarraObsoletoVazia, TxtBarraObsoleto, totalObsoleto, total);
+            ? "Sem equipamento a apresentar"
+            : $"Nível de obsolescência de {total:N0} equipamentos";
+        var semDados = total - totalAtual - totalMonitorizar - totalObsoleto;
+        var niveis = new List<(string, double, string)>
+        {
+            ("Atual", totalAtual, "#22C55E"), ("A monitorizar", totalMonitorizar, "#F59E0B"),
+            ("Obsoleto", totalObsoleto, "#EF4444"), ("Sem dados", semDados, "#94A3B8")
+        };
+        SegmentosObsolescencia.Definir(niveis);
+        BarrasObsolescencia.Definir(niveis, formatar: v => total == 0 ? "0" : $"{v:0}  ·  {v * 100 / total:0}%");
 
         AtualizarDistribuicaoPorCampo(visiveis, e => e.SistemaOperativo,
-            PainelGaugesSistemaOperativo, TxtTotalSistemasOperativos, TxtSemSistemasOperativos, "cada sistema operativo");
+            BarrasSistemaOperativo, SegmentosSistemaOperativo, TxtTotalSistemasOperativos, TxtSemSistemasOperativos, "com sistema operativo");
         AtualizarDistribuicaoPorCampo(visiveis, e => e.TipoDisco,
-            PainelGaugesArmazenamento, TxtTotalArmazenamento, TxtSemArmazenamento, "cada tipo de armazenamento");
+            BarrasArmazenamento, SegmentosArmazenamento, TxtTotalArmazenamento, TxtSemArmazenamento, "com tipo de disco");
     }
 
     /// <summary>Cores usadas, por ordem, para os gauges/barras de distribuição dinâmica (Sistemas
@@ -182,7 +239,7 @@ public partial class EquipamentosWindow : Window
     /// por isso os gauges/barras são construídos aqui, dinamicamente, em vez de existirem já fixos
     /// no XAML.</summary>
     private void AtualizarDistribuicaoPorCampo(List<Equipamento> visiveis, Func<Equipamento, string?> obterValor,
-        WrapPanel painelDestino, TextBlock txtTotal, TextBlock txtSemDados, string descricaoCampo)
+        BarrasHorizontais barras, BarraSegmentada segmentos, TextBlock txtTotal, TextBlock txtSemDados, string descricaoCampo)
     {
         const int maximoIndividual = 6;
 
@@ -208,44 +265,14 @@ public partial class EquipamentosWindow : Window
         }
 
         txtTotal.Text = total == 0
-            ? $"% de equipamento com {descricaoCampo} (sem equipamento a apresentar)"
-            : $"% de equipamento com {descricaoCampo} ({total} equipamentos)";
-
+            ? "Sem equipamento a apresentar"
+            : $"{total:N0} equipamentos {descricaoCampo}";
         txtSemDados.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        painelDestino.Children.Clear();
-
-        for (var i = 0; i < grupos.Count; i++)
-        {
-            var (nome, parcela) = grupos[i];
-            var cor = nome == "Outros" ? "#9CA3AF" : PaletaDistribuicaoDinamica[i % PaletaDistribuicaoDinamica.Length];
-
-            if (_modoCompacto)
-            {
-                painelDestino.Children.Add(ConstruirBarraDistribuicao(nome, parcela, total, cor));
-            }
-            else
-            {
-                var painel = new StackPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 0, 10, 10) };
-                painel.Children.Add(new TextBlock
-                {
-                    Text = nome, Style = (Style)FindResource("KpiLabelStyle"),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center, FontWeight = FontWeights.SemiBold,
-                    TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130, TextAlignment = TextAlignment.Center
-                });
-                var gauge = new LiveChartsCore.SkiaSharpView.WPF.PieChart
-                {
-                    Height = 140, Width = 140, InitialRotation = -225, MaxAngle = 270, MinValue = 0, MaxValue = 100,
-                    Series = DashboardView.ConstruirGaugePercentagem(parcela, total, cor)
-                };
-                painel.Children.Add(gauge);
-                painel.Children.Add(new TextBlock
-                {
-                    Text = $"{parcela} / {total}", FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-                }.ComCor(TextBlock.ForegroundProperty, "BrushTextSecondary"));
-                painelDestino.Children.Add(painel);
-            }
-        }
+        var itens = grupos.Select((g, i) => (g.Nome, (double)g.Total,
+            g.Nome == "Outros" ? "#9CA3AF" : PaletaDistribuicaoDinamica[i % PaletaDistribuicaoDinamica.Length])).ToList();
+        segmentos.Definir(itens);
+        barras.Definir(itens, formatar: v => total == 0 ? "0" : $"{v:0}  ·  {v * 100 / total:0}%");
     }
 
     /// <summary>Constrói uma linha "nome + barra fina + x/total" para o Modo Compacto das secções
@@ -328,7 +355,7 @@ public partial class EquipamentosWindow : Window
     /// grandes.</summary>
     private void AtualizarMaisIntervencionado(List<Equipamento> visiveis)
     {
-        if (visiveis.Count == 0) { PainelMaisIntervencionado.Visibility = Visibility.Collapsed; return; }
+        if (visiveis.Count == 0) { PainelMaisIntervencionado.Visibility = Visibility.Collapsed; PainelEscolaMaisIntervencionada.Visibility = Visibility.Collapsed; PainelAgrupamentoMaisIntervencionado.Visibility = Visibility.Collapsed; return; }
 
         var idsVisiveis = visiveis.Select(e => e.Id).ToHashSet();
 
@@ -495,9 +522,6 @@ public partial class EquipamentosWindow : Window
         try
         {
             var cores = new[] { "roxo", "azul", "turquesa", "ambar", "indigo", "rosa", "verde", "laranja" };
-            BarrasEquipTipo.Definir(_visiveis.GroupBy(e => string.IsNullOrWhiteSpace(e.Tipo) ? "Outro" : e.Tipo!.Trim())
-                .Select(g => (Nome: g.Key, Total: (double)g.Count())).OrderByDescending(g => g.Total).Take(10)
-                .Select((g, i) => (g.Nome, g.Total, cores[i % cores.Length])));
             BarrasEquipAgr.Definir(_visiveis.GroupBy(e => e.Escola?.Agrupamento?.Nome ?? (e.Escola == null ? "Fora das escolas" : "Sem agrupamento"))
                 .Select(g => (PtModerno.TextInfo.ToTitleCase(g.Key.ToLower(PtModerno)), (double)g.Count(), "azul"))
                 .OrderByDescending(g => g.Item2).Take(10));

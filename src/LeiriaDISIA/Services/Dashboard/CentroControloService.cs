@@ -93,6 +93,14 @@ public class CentroControloService
             .Select(a => new { a.Data, a.Quantidade }).ToList()
             .Where(a => a.Data.Day <= diaLimite).Sum(a => Math.Max(1, a.Quantidade));
 
+        // v16.44: histórico com as mesmas regras do total do ano (sem canceladas, sem datas
+        // inválidas como 1900 nem datas futuras) — antes contava tudo e ficava com mais 1 do que
+        // "Intervenções em 2026" mesmo sem haver intervenções de outros anos.
+        var datasValidas = _db.Intervencoes.AsNoTracking()
+            .Where(i => i.Estado != EstadoIntervencao.Cancelada)
+            .Select(i => i.Data).ToList();
+        var historicoValido = datasValidas.Count(dt => dt.Year >= 2000 && dt.Date <= hoje);
+
         var d = new CentroControloDados
         {
             RefTexto = $"situação a {hoje.ToString("d 'de' MMMM 'de' yyyy", Pt)}",
@@ -107,7 +115,8 @@ public class CentroControloService
             IntervMesAntParcial = intervAntParcial,
             DisiaAntParcial = disiaAntParcial,
 
-            TotalHistorico = resumo.TotalIntervencoesGlobal,
+            TotalHistorico = historicoValido,
+            HistoricoPorRever = datasValidas.Count - historicoValido,
             IntervAno = mensal.IntervencoesAno,
             IntervMes = mensal.Intervencoes,
             IntervMesAnt = mensal.IntervencoesMesAnterior,
@@ -169,9 +178,20 @@ public class CentroControloService
 
         d.PedidosNaoConcluidos = resumo.PedidosNaoConcluidos;
         d.AtividadesNaoConcluidas = resumo.AtividadesDisiaNaoConcluidas;
-        d.PendentesEscola = resumo.PendentesEscola;
-        d.PendentesDisia = resumo.PendentesDisia;
+        // v16.44: "Pendentes — escola vs. DISIA" coerente com os números por cima no mesmo cartão.
+        // Escola = pedidos não concluídos (antes só os "Pendente", deixando de fora os "Em
+        // andamento"). DISIA = atividades por concluir + equipamento recolhido ainda por devolver
+        // que NÃO tenha já uma atividade de reparação em curso — cada recolha abre uma atividade
+        // DISIA, e antes a mesma reparação contava duas vezes (a recolha e a atividade).
+        d.PendentesEscola = resumo.PedidosNaoConcluidos;
         d.PendentesAtividadesDisia = resumo.PendentesAtividadesDisia;
+        var atividadesEmCurso = _db.AtividadesDisia.AsNoTracking()
+            .Where(a => a.Estado == EstadoIntervencao.Pendente || a.Estado == EstadoIntervencao.EmProgresso || a.Estado == EstadoIntervencao.EmEspera)
+            .Select(a => a.Id).ToHashSet();
+        d.PendentesDisia = _db.EquipamentosRecolhidos.AsNoTracking()
+            .Where(r => r.DataEntrega == null)
+            .Select(r => r.AtividadeDisiaId).ToList()
+            .Count(id => id == null || !atividadesEmCurso.Contains(id.Value));
         d.Obsoletos = obso.Obsoleto;
         d.TopEscolaSempre = new EscolaCc { N = resumo.EscolaMaisIntervencionada ?? "—", V = resumo.EscolaMaisIntervencionadaTotal };
         d.TopAgrupamentoSempre = new EscolaCc { N = resumo.AgrupamentoMaisIntervencionado ?? "—", V = resumo.AgrupamentoMaisIntervencionadoTotal };
@@ -195,6 +215,8 @@ public class CentroControloService
                 Concl = p.ConcluidosNoMes,
                 Fim = p.EmAbertoFim,
                 TmMes = p.TempoMedioMes,
+                TmConcl = p.TempoMedioConcluidosNoMes,
+                Mediana = p.TempoMedianoConcluidosNoMes,
                 TmAnt = p.TempoMedioMesAnterior,
                 TmAno = p.TempoMedioAno,
                 Pct7 = p.ConcluidosNoMes > 0 ? p.PctAte7Dias : null,

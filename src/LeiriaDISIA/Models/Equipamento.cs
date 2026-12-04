@@ -119,6 +119,11 @@ public class Equipamento
     [NotMapped]
     public ObsolescenciaResultado Obsolescencia => ObsolescenciaService.Calcular(this);
 
+    // v16.43: textos e ícone para a lista do módulo (só leitura — não gravados)
+    public string IconeTipo => LeiriaDISIA.Services.IconeEquipamento.Para(Tipo);
+    public string CorTipo => LeiriaDISIA.Services.IconeEquipamento.CorPara(Tipo);
+    public string MarcaModelo => $"{Marca} {Modelo}".Trim() is { Length: > 0 } m ? m : (Tipo ?? "");
+
     // ---- Características específicas: Computadores (PC/Portátil/Servidor) ----
     public string? Processador { get; set; }
     public string? FamiliaProcessador { get; set; }  // Ex: "12ª Geração", "Ryzen 5 5600G"

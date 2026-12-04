@@ -21,17 +21,6 @@ public partial class PedidoEditWindow : Window
         // registos - fecha-se logo a seguir a abrir, com um aviso, em vez de deixar o
         // formulário aberto só para descobrir mais tarde que não consegue gravar nada.
         if (LeiriaDISIA.Services.PermissoesService.BloquearAberturaSeGuest(this)) return;
-        // 1.2.1: tinge a barra de titulo nativa com um tom azul sobrio, consistente com a
-        // identidade da aplicacao - ver Services/TitleBarService.cs. A janela continua nativa;
-        // mover, minimizar, maximizar, fechar e o comportamento modal nao sao afetados.
-        SourceInitialized += (_, _) => TitleBarService.AplicarCorSobria(this);
-
-        // A janela usa SizeToContent="Height" (ver XAML) para caber sempre o conteúdo sem esconder
-        // os botões "Cancelar"/"Guardar" — trava-se aqui esse crescimento no limite da área de
-        // trabalho disponível, para nunca ultrapassar o ecrã (com o ScrollViewer interno do XAML
-        // como rede de segurança nesse caso).
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
-
         _existente = pedido;
 
         _todasEscolas = App.Db.Escolas.Include(e => e.Agrupamento).Where(e => e.Estado != EstadosEscola.Desativada).OrderBy(e => e.Nome).ToList();
@@ -40,14 +29,14 @@ public partial class PedidoEditWindow : Window
 
         if (pedido == null)
         {
-            TxtTitulo.Text = "Novo Pedido de Intervenção";
+            Gaveta.Titulo = "Novo Pedido de Intervenção";
             DpData.SelectedDate = DateTime.Today;
             CmbEstado.SelectedItem = EstadoPedido.EmAndamento;
             PainelTempoAberto.Visibility = Visibility.Collapsed;
             return;
         }
 
-        TxtTitulo.Text = "Editar Pedido de Intervenção";
+        Gaveta.Titulo = "Editar Pedido de Intervenção";
         DpData.SelectedDate = pedido.DataPedido;
         CmbEscola.SelectedItem = _todasEscolas.FirstOrDefault(e => e.Id == pedido.EscolaId);
         TxtNumeroSuporteSiga.Text = pedido.NumeroSuporteSiga;
@@ -102,7 +91,22 @@ public partial class PedidoEditWindow : Window
     private void CmbEscola_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (CmbEscola.SelectedItem is Escola escola)
-            TxtDadosEscola.Text = $"{escola.Agrupamento?.Nome}  •  Freguesia: {escola.Freguesia}  •  Cód. GEPE: {escola.CodGEPE}";
+        {
+            TxtDadosEscola.Text = $"{escola.Agrupamento?.Nome}  ·  Freguesia: {escola.Freguesia}  ·  GEPE {escola.CodGEPE}";
+            TileEscola.Nome = escola.IconeTipo;
+            TileEscola.Cor = escola.CorTipo;
+            CartaoEscola.Visibility = Visibility.Visible;
+        }
+        else CartaoEscola.Visibility = Visibility.Collapsed;
+        AtualizarPassos();
+    }
+
+    private void TxtRazao_TextChanged(object sender, TextChangedEventArgs e) => AtualizarPassos();
+
+    private void AtualizarPassos()
+    {
+        if (Gaveta == null || CmbEscola == null || TxtRazao == null) return;
+        Gaveta.PassoAtual = CmbEscola.SelectedItem == null ? 1 : string.IsNullOrWhiteSpace(TxtRazao.Text) ? 2 : 3;
     }
 
     private void Cancelar_Click(object sender, RoutedEventArgs e)

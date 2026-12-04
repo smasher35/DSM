@@ -556,6 +556,54 @@
                <services:GrelhaAdaptavel MinLarguraItem="150"> <services:KpiHero …/> … </services:GrelhaAdaptavel>
            </HeaderedContentControl>
          Tag = nome do ícone (ver Services/ComponentesModernos.cs → Icone.Glifos). -->
+    <!-- v16.38: botão "Menu Principal" (e "Fechar") dos cabeçalhos — da altura dos cartões de
+         números e numa cor de destaque (laranja), para se encontrar à primeira vista. -->
+    <Style x:Key="BotaoHeroMenu" TargetType="Button">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Padding" Value="20,0" />
+        <Setter Property="MinWidth" Value="170" />
+        <Setter Property="MinHeight" Value="58" />
+        <Setter Property="MaxHeight" Value="74" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="12" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="#33FFFFFF">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#F59E0B" Offset="0" />
+                                <GradientStop Color="#EA580C" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.35" Color="#EA580C" />
+                        </Border.Effect>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="White" RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background">
+                                <Setter.Value>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#FBBF24" Offset="0" />
+                                        <GradientStop Color="#F97316" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#88FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="ModuloHero2" TargetType="HeaderedContentControl">
         <Setter Property="DockPanel.Dock" Value="Top" />
         <Setter Property="Margin" Value="0,0,0,10" />
@@ -596,7 +644,7 @@
                                         </StackPanel>
                                     </StackPanel>
                                     <ContentPresenter Grid.Column="2" VerticalAlignment="Center" />
-                                    <Button Grid.Column="3" Style="{StaticResource SidebarButton}" Padding="14,9" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    <Button Grid.Column="3" Style="{StaticResource BotaoHeroMenu}" Margin="12,0,0,0"
                                             Content="{Binding Path=(services:LayoutModerno.TextoBotao), RelativeSource={RelativeSource TemplatedParent}}" />
                                 </Grid>
                                 <Border Height="3" VerticalAlignment="Bottom" CornerRadius="0,0,16,16" Background="{DynamicResource BrushHeroLinha}" />
@@ -615,7 +663,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" CornerRadius="999" Padding="12,6" BorderThickness="1"
+                    <Border x:Name="Bd" CornerRadius="8" Padding="12,6" BorderThickness="1"
                             Background="{DynamicResource BrushSurfaceAlt}" BorderBrush="{DynamicResource BrushBorder}">
                         <ContentPresenter x:Name="Cp" VerticalAlignment="Center" TextElement.FontWeight="SemiBold"
                                           TextElement.Foreground="{DynamicResource BrushTextSecondary}" />
@@ -1383,7 +1431,8 @@
 
     <!-- ====== BADGES DE ESTADO/CLASSIFICAÇÃO (colunas de grelha com cor) ====== -->
     <Style x:Key="BadgePillStyle" TargetType="Border">
-        <Setter Property="CornerRadius" Value="10" />
+        <!-- v16.37: retângulo de cantos arredondados (em vez de "comprimido"/elipse) -->
+        <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Padding" Value="10,3" />
         <Setter Property="Margin" Value="2" />
         <Setter Property="HorizontalAlignment" Value="Center" />
@@ -1559,7 +1608,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <Border x:Name="Bd" CornerRadius="999" Padding="12,6" BorderThickness="1"
+                    <Border x:Name="Bd" CornerRadius="8" Padding="12,6" BorderThickness="1"
                             Background="{DynamicResource BrushSurfaceAlt}" BorderBrush="{DynamicResource BrushBorder}">
                         <StackPanel Orientation="Horizontal">
                             <services:Icone x:Name="Visto" Nome="check" FontSize="11" Margin="0,0,6,0" Visibility="Collapsed"
